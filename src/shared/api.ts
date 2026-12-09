@@ -129,6 +129,7 @@ export const api = {
 export type OpName = keyof typeof api;
 export type OpInput<K extends OpName> = z.input<(typeof api)[K]['input']>;
 export type OpParsed<K extends OpName> = z.output<(typeof api)[K]['input']>;
-export type OpOutput<K extends OpName> = NonNullable<
-  (typeof api)[K]['__output']
+export type OpOutput<K extends OpName> = Exclude<
+  (typeof api)[K]['__output'],
+  undefined
 >;

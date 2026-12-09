@@ -1,6 +1,6 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, expectTypeOf, test } from 'vitest';
 import { z } from 'zod';
-import { api, type OpName } from '@shared/api';
+import { api, type OpName, type OpOutput } from '@shared/api';
 import { MAX_CENTS } from '@shared/money';
 
 const validTx = {
@@ -52,6 +52,16 @@ describe('contrato de operações', () => {
       'accounts.create',
       { name: 'A', type: 'checking', initialBalanceCents: 0, color: 'red' },
     ],
+    [
+      'accounts.create',
+      { name: 'A', type: 'checking', initialBalanceCents: -MAX_CENTS - 1 },
+    ],
+    [
+      'accounts.create',
+      { name: 'A', type: 'checking', initialBalanceCents: MAX_CENTS + 1 },
+    ],
+    ['transactions.update', { id: 1, amountCents: 0 }],
+    ['transactions.update', { id: 1, date: '2026-02-30' }],
     ['accounts.delete', { id: 0 }],
     ['summary.month', { month: '26-1' }],
   ])('%s rejeita entrada inválida', (name, input) => {
@@ -99,5 +109,12 @@ describe('contrato de operações', () => {
     expect(parse('accounts.archive', { id: 1, archived: true }).success).toBe(
       true,
     );
+  });
+
+  test('operações void têm saída null (compile-time)', () => {
+    const ok: OpOutput<'accounts.delete'> = null;
+    expect(ok).toBeNull();
+    expectTypeOf<OpOutput<'accounts.delete'>>().toEqualTypeOf<null>();
+    expectTypeOf<OpOutput<'transactions.delete'>>().toEqualTypeOf<null>();
   });
 });
