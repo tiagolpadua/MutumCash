@@ -43,6 +43,7 @@ export default defineConfig({
         'src/renderer/src/lib/**',
         'src/renderer/src/components/Amount.tsx',
         'src/renderer/src/components/FolderGate.tsx',
+        'src/renderer/src/components/FolderStatus.tsx',
         'src/renderer/src/components/MoneyInput.tsx',
         'src/renderer/src/components/SearchSelect.tsx',
         'src/renderer/src/components/SettingsFields.tsx',

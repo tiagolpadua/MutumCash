@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router';
+import { FolderStatus } from '@renderer/components/FolderStatus';
 import { ThemeToggle } from '@renderer/components/ThemeToggle';
 import {
   Sidebar,
@@ -54,7 +55,8 @@ export function AppSidebar(): React.JSX.Element {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className="flex-row items-center justify-between gap-2">
+        <FolderStatus />
         <ThemeToggle />
       </SidebarFooter>
     </Sidebar>
