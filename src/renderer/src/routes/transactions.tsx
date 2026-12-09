@@ -129,11 +129,14 @@ export function TransactionsRoute(): React.JSX.Element {
         id: 'paid',
         header: 'Pago',
         cell: ({ row }) => (
+          // Só impede que o clique (inclusive vindo do portal do menu) abra a
+          // edição da linha; a interação real fica no controle interno.
+          // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
           <div onClick={(e) => e.stopPropagation()}>
             <Checkbox
               aria-label={`Pago: ${row.original.description}`}
               checked={row.original.paid}
-              onCheckedChange={() => togglePaid.mutate({ id: row.original.id })}
+              onCheckedChange={() => toggle({ id: row.original.id })}
             />
           </div>
         ),
@@ -142,6 +145,9 @@ export function TransactionsRoute(): React.JSX.Element {
         id: 'actions',
         header: () => null,
         cell: ({ row }) => (
+          // Só impede que o clique (inclusive vindo do portal do menu) abra a
+          // edição da linha; a interação real fica no controle interno.
+          // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
           <div onClick={(e) => e.stopPropagation()}>
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>

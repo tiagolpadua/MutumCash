@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 test('escrita de outra conexão dispara', () => {
-  const spy = vi.fn();
+  const spy = vi.fn<() => void>();
   const stop = watchExternalChanges(a, spy, 100);
   mk(b);
   vi.advanceTimersByTime(150);
@@ -42,7 +42,7 @@ test('escrita de outra conexão dispara', () => {
 });
 
 test('escrita da própria conexão não dispara', () => {
-  const spy = vi.fn();
+  const spy = vi.fn<() => void>();
   const stop = watchExternalChanges(a, spy, 100);
   mk(a);
   vi.advanceTimersByTime(500);
@@ -51,7 +51,7 @@ test('escrita da própria conexão não dispara', () => {
 });
 
 test('stop interrompe', () => {
-  const spy = vi.fn();
+  const spy = vi.fn<() => void>();
   const stop = watchExternalChanges(a, spy, 100);
   stop();
   mk(b);
@@ -60,7 +60,7 @@ test('stop interrompe', () => {
 });
 
 test('banco fechado para o watcher sem lançar', () => {
-  const spy = vi.fn();
+  const spy = vi.fn<() => void>();
   watchExternalChanges(a, spy, 100);
   a.$client.close();
   expect(() => vi.advanceTimersByTime(500)).not.toThrow();

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
-import { isValidISODate, todayISO } from '@shared/dates';
+import { isoToLocalDate, isValidISODate, todayISO } from '@shared/dates';
 import {
   transactionCreateSchema,
   type TransactionKind,
@@ -44,8 +44,7 @@ const NO_CATEGORY = 'none';
 
 function isoToDate(iso: string): Date | undefined {
   if (!isValidISODate(iso)) return undefined;
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d);
+  return isoToLocalDate(iso);
 }
 
 function dateToISO(date: Date): string {

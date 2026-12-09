@@ -9,10 +9,10 @@ test('registra um handler por operação e delega ao invoke', async () => {
     { handle: (ch, fn) => void handlers.set(ch, fn as never) },
     createTestDb(),
   );
-  expect([...handlers.keys()].sort()).toEqual(
+  expect([...handlers.keys()].toSorted()).toEqual(
     Object.keys(api)
       .map((k) => `api:${k}`)
-      .sort(),
+      .toSorted(),
   );
   expect(await handlers.get('api:categories.list')!({}, {})).toMatchObject({
     ok: true,

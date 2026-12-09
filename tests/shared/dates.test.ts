@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   addMonths,
   currentMonth,
+  isoToLocalDate,
   isValidISODate,
   isValidMonth,
   monthBounds,
   monthOf,
+  monthToLocalDate,
   todayISO,
 } from '@shared/dates';
 import { AppError } from '@shared/errors';
@@ -50,6 +52,18 @@ describe('dates', () => {
 
   it('monthOf', () => {
     expect(monthOf('2026-12-08')).toBe('2026-12');
+  });
+
+  it('isoToLocalDate monta a data no fuso local', () => {
+    const d = isoToLocalDate('2026-03-09');
+    expect([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours()]).toEqual([
+      2026, 2, 9, 0,
+    ]);
+  });
+
+  it('monthToLocalDate aponta para o dia 1º', () => {
+    const d = monthToLocalDate('2026-12');
+    expect([d.getFullYear(), d.getMonth(), d.getDate()]).toEqual([2026, 11, 1]);
   });
 });
 

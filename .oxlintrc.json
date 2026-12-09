@@ -1,6 +1,62 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "eslint",
+    "typescript",
+    "unicorn",
+    "oxc",
+    "import",
+    "react",
+    "jsx-a11y",
+    "vitest",
+    "promise",
+    "node"
+  ],
   "categories": {
-    "correctness": "warn"
-  }
+    "correctness": "error",
+    "suspicious": "warn",
+    "perf": "warn"
+  },
+  "rules": {
+    "eqeqeq": [
+      "error",
+      "always",
+      {
+        "null": "ignore"
+      }
+    ],
+    "react/react-in-jsx-scope": "off",
+    "react-hooks/exhaustive-deps": "error",
+    "react-hooks/rules-of-hooks": "error",
+    "react/no-unstable-nested-components": [
+      "warn",
+      {
+        "allowAsProps": true
+      }
+    ],
+    "no-console": [
+      "warn",
+      {
+        "allow": ["warn", "error"]
+      }
+    ],
+    "vitest/no-conditional-expect": "warn",
+    "typescript/consistent-type-imports": "warn",
+    "promise/always-return": "off",
+    "react/incompatible-library": "off",
+    "jsx-a11y/no-autofocus": "off",
+    "import/no-unassigned-import": [
+      "warn",
+      {
+        "allow": ["**/*.css"]
+      }
+    ]
+  },
+  "ignorePatterns": [
+    "out/**",
+    "dist/**",
+    "coverage/**",
+    "src/renderer/src/components/ui/**",
+    "src/renderer/src/hooks/use-mobile.ts"
+  ]
 }

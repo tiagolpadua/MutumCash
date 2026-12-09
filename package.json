@@ -11,6 +11,9 @@
     "email": "tiagolpadua@gmail.com"
   },
   "main": "./out/main/index.js",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "electron-vite dev",
     "start": "electron-vite preview",
@@ -20,12 +23,13 @@
     "build:win": "npm run build && electron-builder --win",
     "build:linux": "npm run build && electron-builder --linux",
     "postinstall": "install-electron && electron-builder install-app-deps",
-    "lint": "oxlint && oxfmt --check",
+    "lint": "oxlint --deny-warnings && oxfmt --check",
     "lint:fix": "oxlint --fix && oxfmt --write",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "test": "ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run",
+    "test:coverage": "ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run --coverage",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
@@ -56,11 +60,12 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
+    "@vitest/coverage-v8": "^5.1.2",
     "drizzle-kit": "^0.31.11",
     "electron": "45.6.2",
     "electron-builder": "^26.15.3",
     "electron-vite": "^6.0.0",
-    "oxfmt": "^0.41.0",
+    "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

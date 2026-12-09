@@ -39,8 +39,10 @@ test.each(['toString', '__proto__', 'constructor'])(
 test('entrada inválida', () => {
   const db = createTestDb();
   const r = invoke(db, 'transactions.list', { month: '2026-13' });
-  expect(r).toMatchObject({ ok: false, error: { code: 'VALIDATION' } });
-  if (!r.ok) expect(r.error.message).toMatch(/^month: /);
+  expect(r).toMatchObject({
+    ok: false,
+    error: { code: 'VALIDATION', message: expect.stringMatching(/^month: /u) },
+  });
 });
 
 test('erro de regra', () => {

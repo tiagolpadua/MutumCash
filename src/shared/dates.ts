@@ -48,3 +48,17 @@ export function addMonths(month: string, n: number): string {
   const year = Math.floor(index / 12);
   return `${pad(year, 4)}-${pad((index % 12) + 1)}`;
 }
+
+/** 'YYYY-MM-DD' → Date à meia-noite local (monta por partes, sem parse em UTC). */
+export function isoToLocalDate(iso: string): Date {
+  return new Date(
+    Number(iso.slice(0, 4)),
+    Number(iso.slice(5, 7)) - 1,
+    Number(iso.slice(8, 10)),
+  );
+}
+
+/** 'YYYY-MM' → Date do dia 1º do mês, à meia-noite local. */
+export function monthToLocalDate(month: string): Date {
+  return isoToLocalDate(`${month}-01`);
+}

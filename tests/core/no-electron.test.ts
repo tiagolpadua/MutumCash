@@ -22,7 +22,7 @@ function filesUnder(dirs: string[]): string[] {
 function importsOf(file: string): string[] {
   const src = readFileSync(file, 'utf8');
   const re = /(?:from\s*|import\s*\(?\s*|require\s*\(\s*)['"]([^'"]+)['"]/g;
-  return [...src.matchAll(re)].map((m) => m[1]);
+  return [...src.matchAll(re)].flatMap((m) => m[1] ?? []);
 }
 
 test('núcleo e shared não importam electron', () => {

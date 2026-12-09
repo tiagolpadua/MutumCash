@@ -32,7 +32,7 @@ describe('contrato de operações', () => {
       Object.entries(api)
         .filter(([, o]) => o.destructive)
         .map(([k]) => k)
-        .sort(),
+        .toSorted(),
     ).toEqual(['accounts.delete', 'transactions.delete']));
 
   test.each([

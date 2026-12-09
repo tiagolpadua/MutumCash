@@ -16,6 +16,10 @@
     "paths": {
       "@shared/*": ["./src/shared/*"],
       "@core/*": ["./src/core/*"]
-    }
+    },
+    "noImplicitAny": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noUncheckedIndexedAccess": true
   }
 }

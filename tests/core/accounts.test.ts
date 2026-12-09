@@ -55,7 +55,7 @@ describe('accounts', () => {
       paid: false,
       date: '2026-12-02',
     });
-    expect(listAccounts(db, {})[0].currentBalanceCents).toBe(13_000);
+    expect(listAccounts(db, {})[0]?.currentBalanceCents).toBe(13_000);
   });
 
   test('saldo inicial negativo', () => {
@@ -67,7 +67,7 @@ describe('accounts', () => {
       paid: true,
       date: '2026-12-01',
     });
-    expect(listAccounts(db, {})[0].currentBalanceCents).toBe(-5_000);
+    expect(listAccounts(db, {})[0]?.currentBalanceCents).toBe(-5_000);
   });
 
   test('arquivadas ficam fora por padrão e aparecem com includeArchived', () => {
@@ -82,7 +82,7 @@ describe('accounts', () => {
     createAccount(db, { name: 'A', type: 'wallet', initialBalanceCents: 0 });
     const l = listAccounts(db, {});
     expect(l.map((x) => x.name)).toEqual(['A', 'Z']);
-    expect(Object.keys(l[0]).sort()).toEqual(
+    expect(Object.keys(l[0] ?? {}).toSorted()).toEqual(
       [
         'archived',
         'color',
@@ -93,7 +93,7 @@ describe('accounts', () => {
         'name',
         'type',
         'updatedAt',
-      ].sort(),
+      ].toSorted(),
     );
   });
 
@@ -158,7 +158,7 @@ describe('categories', () => {
     expect(listCategories(db, {})).toHaveLength(12);
   });
   test('getCategoryOrThrow', () => {
-    const c = listCategories(db, {})[0];
+    const c = listCategories(db, {})[0]!;
     expect(getCategoryOrThrow(db, c.id)).toEqual(c);
     expect(() => getCategoryOrThrow(db, 9999)).toThrow(
       expect.objectContaining({
