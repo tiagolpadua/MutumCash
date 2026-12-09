@@ -187,18 +187,23 @@ export class FolderSession {
       this.currentDb.$client.close();
     }
 
-    await this.renameDbToBeforeRestore(workDbPath);
-
+    let swappedIncoming = false;
     let newDb: Db;
     try {
+      await this.renameDbToBeforeRestore(workDbPath);
+      swappedIncoming = true;
       await rename(incomingPath, workDbPath);
       await rm(`${incomingPath}-wal`, { force: true }).catch(() => {});
       await rm(`${incomingPath}-shm`, { force: true }).catch(() => {});
       newDb = this.openDbFn(workDbPath, this.deps.migrationsFolder);
     } catch {
-      await this.removeDbAndSidecars(workDbPath).catch(() => {});
       await this.removeDbAndSidecars(incomingPath).catch(() => {});
-      await this.restoreBeforeRestoreFiles(workDbPath);
+      if (await exists(`${workDbPath}${BEFORE_RESTORE_SUFFIX}`)) {
+        if (swappedIncoming) {
+          await this.removeDbAndSidecars(workDbPath).catch(() => {});
+        }
+        await this.restoreBeforeRestoreFiles(workDbPath);
+      }
       const oldDb = this.openDbFn(workDbPath, this.deps.migrationsFolder);
       this.currentDb = oldDb;
       this.folder.db = oldDb;
