@@ -19,7 +19,7 @@ const accountColumns = {
   updatedAt: accounts.updatedAt,
 };
 
-const nowIso = sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`;
+export const nowIso = sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`;
 
 export function getAccountOrThrow(db: Db, id: number): Account {
   const row = db
