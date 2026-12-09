@@ -55,14 +55,14 @@ src/
   preload/    exposes window.api from the contract
   renderer/   React app: routes/, components/ (ui/ = shadcn), lib/, stores/, hooks/
 drizzle/      generated SQL migrations (versioned)
-tests/        shared/, core/, main/ (Vitest)
+tests/        shared/, core/, main/ (Vitest, Node) and renderer/ (Vitest, jsdom)
 ```
 
 ## Getting started
 
 ### Prerequisites
 
-- Node.js 22 or newer, and npm.
+- Node.js 22 or newer, and npm. The version used in development and CI is in `.nvmrc`.
 - `better-sqlite3` is a native module. The `postinstall` script builds it for Electron; if no prebuilt binary is available, building locally requires the platform's build tools (on macOS, `xcode-select --install`).
 
 ### Install and run
@@ -76,18 +76,19 @@ npm run dev
 
 ## Scripts
 
-| Command                                           | What it does                                                       |
-| ------------------------------------------------- | ------------------------------------------------------------------ |
-| `npm run dev`                                     | Opens the app in development mode, with HMR                        |
-| `npm start`                                       | Previews the production build                                      |
-| `npm test`                                        | Runs the tests (Vitest using the Electron binary in Node mode)     |
-| `npm run test:coverage`                           | Runs the tests with coverage (fails below 80% in core/shared/main) |
-| `npm run typecheck`                               | Type-checks main/core and the renderer                             |
-| `npm run lint` / `npm run lint:fix`               | oxlint + oxfmt (check / fix)                                       |
-| `npm run db:generate`                             | Generates a new migration from `src/core/db/schema.ts`             |
-| `npm run build`                                   | Typecheck + electron-vite build                                    |
-| `npm run build:unpack`                            | Builds the packaged app without an installer (for testing)         |
-| `npm run build:mac` / `build:win` / `build:linux` | Builds the installers (dmg/zip, nsis, AppImage/deb/rpm)            |
+| Command                                           | What it does                                                   |
+| ------------------------------------------------- | -------------------------------------------------------------- |
+| `npm run dev`                                     | Opens the app in development mode, with HMR                    |
+| `npm start`                                       | Previews the production build                                  |
+| `npm test`                                        | Runs the tests (Vitest using the Electron binary in Node mode) |
+| `npm run verify`                                  | Typecheck + lint + tests with coverage (same as CI)            |
+| `npm run test:coverage`                           | Runs the tests with coverage (fails below 80%)                 |
+| `npm run typecheck`                               | Type-checks main/core and the renderer                         |
+| `npm run lint` / `npm run lint:fix`               | oxlint (warnings fail) + oxfmt (check / fix)                   |
+| `npm run db:generate`                             | Generates a new migration from `src/core/db/schema.ts`         |
+| `npm run build`                                   | Typecheck + electron-vite build                                |
+| `npm run build:unpack`                            | Builds the packaged app without an installer (for testing)     |
+| `npm run build:mac` / `build:win` / `build:linux` | Builds the installers (dmg/zip, nsis, AppImage/deb/rpm)        |
 
 ## Database
 
@@ -107,7 +108,17 @@ npm test
 
 The services and `invoke` are tested against an in-memory SQLite database (`:memory:`) with the real migrations applied. There are also tests for the contract (every operation has a description and a schema that converts to JSON Schema), for external-write detection, for the money and date utilities, and a check that `src/core/` and `src/shared/` don't import `electron`.
 
-Vitest runs inside Electron (`ELECTRON_RUN_AS_NODE=1`) because `better-sqlite3` is compiled for Electron's ABI and doesn't load in plain Node.
+In the renderer, `tests/renderer/` covers `lib/` (formatting and the API hooks, with `window.api` mocked) and components with logic such as `MoneyInput`, using jsdom and Testing Library.
+
+Vitest runs inside Electron (`ELECTRON_RUN_AS_NODE=1`) because `better-sqlite3` is compiled for Electron's ABI and doesn't load in plain Node. The config has two projects, `node` and `renderer`; both run with `npm test`.
+
+**Coverage** (`npm run test:coverage`) must stay at or above 80% for lines, branches, functions and statements. It counts `src/core`, `src/shared`, `src/main` (except the Electron bootstrap in `index.ts` and `paths.ts`) and the tested parts of the renderer; add renderer files to `coverage.include` in `vitest.config.mts` as they get tests.
+
+## CI and git hooks
+
+- **CI** (`.github/workflows/ci.yml`): on every push to `main` and every pull request, runs `npm ci`, typecheck, lint and tests with coverage on Ubuntu.
+- **Git hooks** ([simple-git-hooks](https://github.com/toplenboren/simple-git-hooks), installed by `npm install`): `pre-commit` runs oxlint and oxfmt; `pre-push` runs typecheck and tests. To skip them once, set `SKIP_SIMPLE_GIT_HOOKS=1`.
+- **Dependabot** (`.github/dependabot.yml`) opens weekly grouped PRs for npm and monthly ones for GitHub Actions.
 
 ## Conventions
 
@@ -115,7 +126,7 @@ Vitest runs inside Electron (`ELECTRON_RUN_AS_NODE=1`) because `better-sqlite3` 
 - Monetary amounts in cents (`amountCents`, `initialBalanceCents`), capped at `MAX_CENTS` (R$ 999.999.999,99).
 - Transaction dates as `YYYY-MM-DD` text, without `new Date('YYYY-MM-DD')` (time zone issue).
 - Error messages and UI text in Portuguese.
-- Before committing: `npm run typecheck && npm run lint && npm test`.
+- Before pushing: `npm run verify`.
 
 ## License
 

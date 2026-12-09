@@ -3,7 +3,7 @@
   "productName": "MutumCash",
   "version": "1.0.0",
   "private": true,
-  "description": "Gerenciador de finanças pessoais local",
+  "description": "Gerenciador de finan\u00e7as pessoais local",
   "keywords": [],
   "license": "MIT",
   "author": {
@@ -29,6 +29,7 @@
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "test": "ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run",
+    "test:watch": "ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs",
     "test:coverage": "ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run --coverage",
     "db:generate": "drizzle-kit generate",
     "prepare": "simple-git-hooks",

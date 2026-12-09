@@ -2,6 +2,27 @@
 
 Data: 08/12/2026 · Commit analisado: `31016f5` (branch `main`) · Nenhum código foi alterado.
 
+## Status da implementação (09/12/2026)
+
+| #     | Recomendação                    | Status                                                                                                                                                                                                        |
+| ----- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | CI                              | ✅ `.github/workflows/ci.yml`: `npm ci`, typecheck, lint e `test:coverage` em push na `main` e em PRs                                                                                                         |
+| 2     | Hooks de git                    | ✅ `simple-git-hooks`: `pre-commit` (oxlint + oxfmt) e `pre-push` (typecheck + testes)                                                                                                                        |
+| 3     | `noImplicitAny`                 | ✅ Ligado, junto com `noFallthroughCasesInSwitch` e `noImplicitOverride`                                                                                                                                      |
+| 4     | Lint ampliado                   | ✅ Plugins react, react-hooks, jsx-a11y, import, vitest, typescript, promise e node; `correctness` como erro, `suspicious`/`perf` como aviso, `--deny-warnings` no script. Avisos corrigidos                  |
+| 5     | Dependências                    | ⚠️ Parcial: `oxfmt` 0.82 eliminou os 2 críticos e o Dependabot foi configurado. Restam 16 alertas (1 alto em `tar`, 15 moderados) dentro de `electron-builder` e `drizzle-kit`, sem correção compatível ainda |
+| 6     | Cobertura                       | ✅ `@vitest/coverage-v8` com limite de 80% nas quatro métricas                                                                                                                                                |
+| 7     | Testes do renderer              | ✅ Projeto `renderer` no Vitest (jsdom + Testing Library) com testes de `lib/format`, `lib/api`, `Amount` e `MoneyInput`                                                                                      |
+| 8     | Tipos mais rígidos              | ✅ `noUncheckedIndexedAccess` ligado; `exactOptionalPropertyTypes` adiado (exige ajustar handlers/schemas)                                                                                                    |
+| 9     | Versão de Node                  | ✅ `.nvmrc` (26) e `engines.node >= 22`                                                                                                                                                                       |
+| 10    | Scripts                         | ✅ `test:watch`, `test:coverage` e `verify`                                                                                                                                                                   |
+| 11–13 | README, `.editorconfig`, `lang` | ✅                                                                                                                                                                                                            |
+| 14    | Regras de teste                 | ✅ `toSorted`, `expect` sem condicional, mocks tipados                                                                                                                                                        |
+| 15    | Componentes grandes             | ⏸️ Não feito (refatoração, sem urgência)                                                                                                                                                                      |
+| 16    | commitlint                      | ⏸️ Não feito (opcional)                                                                                                                                                                                       |
+
+O texto abaixo é a análise original, mantida como referência.
+
 ## Resumo
 
 O projeto está em bom estado para o tamanho que tem. Typecheck, lint, formatação e os 90 testes passam, a camada de domínio (`src/core`, `src/shared`) tem testes reais contra SQLite com as migrações de verdade, e a configuração de segurança do Electron está correta. As lacunas principais são de **automação e rigor**: não há CI nem hooks de git, o oxlint roda só com a categoria mínima, `noImplicitAny` está desligado (herdado do preset), não existe medição de cobertura e o renderer não tem nenhum teste.
