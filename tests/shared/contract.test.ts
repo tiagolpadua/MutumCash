@@ -39,13 +39,30 @@ describe('contrato de operações', () => {
       expect(() => z.toJSONSchema(op.input)).not.toThrow();
   });
 
-  test('destrutivas', () =>
+  test('destrutivas', () => {
+    expect(api['settings.update'].destructive).toBe(true);
     expect(
       Object.entries(api)
         .filter(([, o]) => o.destructive)
         .map(([k]) => k)
         .toSorted(),
-    ).toEqual(['accounts.delete', 'transactions.delete']));
+    ).toEqual(['accounts.delete', 'settings.update', 'transactions.delete']);
+  });
+
+  test('readOnly', () => {
+    const READ_ONLY = new Set([
+      'accounts.list',
+      'categories.list',
+      'transactions.list',
+      'summary.month',
+      'settings.get',
+      'backup.list',
+    ]);
+    for (const [name, op] of Object.entries(api)) {
+      expect(op.readOnly).toBe(READ_ONLY.has(name));
+      expect(op.readOnly && op.destructive).toBe(false);
+    }
+  });
 
   test.each([
     ['transactions.list', { month: '2026-13' }],

@@ -25,6 +25,7 @@ import {
 export interface OperationDef<I extends z.ZodType, O> {
   description: string;
   input: I;
+  readOnly: boolean;
   destructive: boolean;
   readonly __output?: O;
 }
@@ -48,18 +49,21 @@ export const api = {
         .optional()
         .describe('true to include archived accounts; default false'),
     }),
+    readOnly: true,
     destructive: false,
   }),
   'accounts.create': defineOp<Account>()({
     description:
       'Creates an account (checking, savings, wallet, investment or other) with an initial balance in minor units of the configured currency, which may be negative. Returns the created account.',
     input: accountCreateSchema,
+    readOnly: false,
     destructive: false,
   }),
   'accounts.update': defineOp<Account>()({
     description:
       'Changes the name, type, initial balance or color of an existing account. Send only the fields that change. Returns the updated account.',
     input: accountUpdateSchema,
+    readOnly: false,
     destructive: false,
   }),
   'accounts.archive': defineOp<Account>()({
@@ -69,12 +73,14 @@ export const api = {
       id: idSchema,
       archived: z.boolean().describe('true to archive; false to unarchive'),
     }),
+    readOnly: false,
     destructive: false,
   }),
   'accounts.delete': defineOp<null>()({
     description:
       'Permanently deletes an account. Only allowed when the account has no transactions; otherwise use accounts.archive. Irreversible.',
     input: idInput,
+    readOnly: false,
     destructive: true,
   }),
   'categories.list': defineOp<Category[]>()({
@@ -85,6 +91,7 @@ export const api = {
         .optional()
         .describe('filters by income or expense'),
     }),
+    readOnly: true,
     destructive: false,
   }),
   'transactions.list': defineOp<TransactionRow[]>()({
@@ -94,29 +101,34 @@ export const api = {
       month: monthSchema.describe('month in the format YYYY-MM'),
       accountId: idSchema.optional().describe('filters by one account'),
     }),
+    readOnly: true,
     destructive: false,
   }),
   'transactions.create': defineOp<Transaction>()({
     description:
       'Creates an income or expense transaction in an account. Amounts in minor units of the configured currency, always positive. Returns the created transaction.',
     input: transactionCreateSchema,
+    readOnly: false,
     destructive: false,
   }),
   'transactions.update': defineOp<Transaction>()({
     description:
       'Changes fields of an existing transaction. Send only what changes; categoryId and notes accept null to clear them. Returns the updated transaction.',
     input: transactionUpdateSchema,
+    readOnly: false,
     destructive: false,
   }),
   'transactions.togglePaid': defineOp<Transaction>()({
     description:
       'Toggles a transaction between paid and pending. Returns the updated transaction.',
     input: idInput,
+    readOnly: false,
     destructive: false,
   }),
   'transactions.delete': defineOp<null>()({
     description: 'Permanently deletes a transaction. Irreversible.',
     input: idInput,
+    readOnly: false,
     destructive: true,
   }),
   'summary.month': defineOp<MonthSummary>()({
@@ -128,36 +140,42 @@ export const api = {
         .optional()
         .describe('restricts the summary to one account'),
     }),
+    readOnly: true,
     destructive: false,
   }),
   'settings.get': defineOp<Settings | null>()({
     description:
       'Returns the app settings (language, region, currency, minorDigits), or null when the app has not been initialized yet.',
     input: z.object({}),
+    readOnly: true,
     destructive: false,
   }),
   'settings.initialize': defineOp<Settings>()({
     description:
       'Initializes the settings (language, region, currency) and seeds the default categories in that language. Fails with CONFLICT if already initialized.',
     input: settingsInitializeSchema,
+    readOnly: false,
     destructive: false,
   }),
   'settings.update': defineOp<Settings>()({
     description:
       'Changes language, region and/or currency. Changing the currency when accounts exist requires confirmRelabel: true (amounts are NOT converted, only the currency label changes) and is refused when the number of minor digits differs.',
     input: settingsUpdateSchema,
-    destructive: false,
+    readOnly: false,
+    destructive: true,
   }),
   'backup.create': defineOp<BackupResult>()({
     description:
       "Saves a backup of all data in the open data folder as a .zip in the user's backup folder and returns its path. Does not change any data. Restoring is only possible from the app.",
     input: z.object({}),
+    readOnly: false,
     destructive: false,
   }),
   'backup.list': defineOp<BackupList>()({
     description:
       "Lists the backups of the open data folder in the user's backup folder, newest first, with kind (manual, auto, pre-restore), creation time and size.",
     input: z.object({}),
+    readOnly: true,
     destructive: false,
   }),
 } as const;
