@@ -10,6 +10,14 @@
     "name": "Tiago",
     "email": "tiagolpadua@gmail.com"
   },
+  "homepage": "https://github.com/tiagolpadua/MutumCash#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tiagolpadua/MutumCash.git"
+  },
+  "bugs": {
+    "url": "https://github.com/tiagolpadua/MutumCash/issues"
+  },
   "main": "./out/main/index.js",
   "engines": {
     "node": ">=22"

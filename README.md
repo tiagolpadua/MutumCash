@@ -130,4 +130,4 @@ Vitest runs inside Electron (`ELECTRON_RUN_AS_NODE=1`) because `better-sqlite3` 
 
 ## License
 
-MIT.
+[MIT](LICENSE) © 2026 Tiago.

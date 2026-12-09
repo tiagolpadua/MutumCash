@@ -1,5 +1,6 @@
 appId: com.mutumcash.app
 productName: MutumCash
+copyright: Copyright © 2026 Tiago. Licensed under the MIT License.
 directories:
   buildResources: build
 files:
@@ -21,6 +22,8 @@ asarUnpack:
 extraResources:
   - from: drizzle
     to: drizzle
+  - from: LICENSE
+    to: LICENSE
 # Mesmos fuses que estavam no forge.config.mts
 electronFuses:
   runAsNode: false
