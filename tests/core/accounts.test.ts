@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Db } from '@core/db/client';
 import {
   createAccount,
@@ -148,6 +148,28 @@ describe('accounts', () => {
     );
     expect(() => deleteAccount(db, { id: 99 })).toThrow(nf);
     expect(() => getAccountOrThrow(db, 99)).toThrow(nf);
+  });
+
+  test('updateAccount, setAccountArchived e deleteAccount usam transação immediate', () => {
+    const a = mk();
+    const spy = vi.spyOn(db, 'transaction');
+
+    updateAccount(db, { id: a.id, name: 'Atualizada' });
+    expect(spy).toHaveBeenCalledWith(expect.any(Function), {
+      behavior: 'immediate',
+    });
+
+    spy.mockClear();
+    setAccountArchived(db, { id: a.id, archived: true });
+    expect(spy).toHaveBeenCalledWith(expect.any(Function), {
+      behavior: 'immediate',
+    });
+
+    spy.mockClear();
+    deleteAccount(db, { id: a.id });
+    expect(spy).toHaveBeenCalledWith(expect.any(Function), {
+      behavior: 'immediate',
+    });
   });
 });
 

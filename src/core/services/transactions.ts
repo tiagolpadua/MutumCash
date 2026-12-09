@@ -9,6 +9,9 @@ import { getAccountOrThrow, nowIso } from './accounts';
 import { displayName, getCategoryOrThrow } from './categories';
 import { getSettings } from './settings';
 
+// Inside db.transaction the handle has the same query API as Db.
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
 const txColumns = {
   id: transactions.id,
   kind: transactions.kind,
@@ -24,7 +27,7 @@ const txColumns = {
   updatedAt: transactions.updatedAt,
 };
 
-function getTransactionOrThrow(db: Db, id: number): Transaction {
+function getTransactionOrThrow(db: Db | Tx, id: number): Transaction {
   const row = db
     .select(txColumns)
     .from(transactions)
@@ -35,12 +38,12 @@ function getTransactionOrThrow(db: Db, id: number): Transaction {
 }
 
 function assertCategoryMatches(
-  db: Db,
+  db: Db | Tx,
   categoryId: number | null,
   kind: 'income' | 'expense',
 ): void {
   if (categoryId === null) return;
-  const category = getCategoryOrThrow(db, categoryId);
+  const category = getCategoryOrThrow(db as unknown as Db, categoryId);
   if (category.kind !== kind) {
     throw new AppError('VALIDATION', 'errors.categoryKindMismatch');
   }
@@ -116,45 +119,62 @@ export function updateTransaction(
   db: Db,
   input: OpParsed<'transactions.update'>,
 ): Transaction {
-  const existing = getTransactionOrThrow(db, input.id);
-  const { id, ...fields } = input;
-  const accountId = fields.accountId ?? existing.accountId;
-  if (accountId !== null) {
-    const account = getAccountOrThrow(db, accountId);
-    if (account.archived && accountId !== existing.accountId) {
-      throw new AppError('VALIDATION', 'errors.accountArchived');
-    }
-  }
-  const kind = fields.kind ?? existing.kind;
-  const categoryId =
-    fields.categoryId === undefined ? existing.categoryId : fields.categoryId;
-  assertCategoryMatches(db, categoryId, kind);
-  const set = Object.fromEntries(
-    Object.entries(fields).filter(([, v]) => v !== undefined),
+  return db.transaction(
+    (tx) => {
+      const existing = getTransactionOrThrow(tx, input.id);
+      const { id, ...fields } = input;
+      const accountId = fields.accountId ?? existing.accountId;
+      if (accountId !== null) {
+        const account = getAccountOrThrow(tx, accountId);
+        if (account.archived && accountId !== existing.accountId) {
+          throw new AppError('VALIDATION', 'errors.accountArchived');
+        }
+      }
+      const kind = fields.kind ?? existing.kind;
+      const categoryId =
+        fields.categoryId === undefined
+          ? existing.categoryId
+          : fields.categoryId;
+      assertCategoryMatches(tx, categoryId, kind);
+      const set = Object.fromEntries(
+        Object.entries(fields).filter(([, v]) => v !== undefined),
+      );
+      return tx
+        .update(transactions)
+        .set({ ...set, updatedAt: nowIso })
+        .where(eq(transactions.id, id))
+        .returning(txColumns)
+        .get();
+    },
+    { behavior: 'immediate' },
   );
-  return db
-    .update(transactions)
-    .set({ ...set, updatedAt: nowIso })
-    .where(eq(transactions.id, id))
-    .returning(txColumns)
-    .get();
 }
 
 export function toggleTransactionPaid(
   db: Db,
   input: { id: number },
 ): Transaction {
-  const existing = getTransactionOrThrow(db, input.id);
-  return db
-    .update(transactions)
-    .set({ paid: !existing.paid, updatedAt: nowIso })
-    .where(eq(transactions.id, input.id))
-    .returning(txColumns)
-    .get();
+  return db.transaction(
+    (tx) => {
+      const existing = getTransactionOrThrow(tx, input.id);
+      return tx
+        .update(transactions)
+        .set({ paid: !existing.paid, updatedAt: nowIso })
+        .where(eq(transactions.id, input.id))
+        .returning(txColumns)
+        .get();
+    },
+    { behavior: 'immediate' },
+  );
 }
 
 export function deleteTransaction(db: Db, input: { id: number }): null {
-  getTransactionOrThrow(db, input.id);
-  db.delete(transactions).where(eq(transactions.id, input.id)).run();
-  return null;
+  return db.transaction(
+    (tx) => {
+      getTransactionOrThrow(tx, input.id);
+      tx.delete(transactions).where(eq(transactions.id, input.id)).run();
+      return null;
+    },
+    { behavior: 'immediate' },
+  );
 }

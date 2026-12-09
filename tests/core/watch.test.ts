@@ -21,6 +21,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   for (const d of [a, b]) {
     try {
@@ -67,5 +68,80 @@ test('banco fechado para o watcher sem lançar', () => {
   mk(b);
   vi.advanceTimersByTime(500);
   expect(spy).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test('erro SQLITE_BUSY com banco aberto não para o watcher', () => {
+  let calls = 0;
+  const fakeDb = {
+    $client: {
+      open: true,
+      pragma: vi.fn<() => number>(() => {
+        calls += 1;
+        if (calls === 2) {
+          throw Object.assign(new Error('busy'), { code: 'SQLITE_BUSY' });
+        }
+        return calls;
+      }),
+    },
+  } as unknown as Db;
+
+  const spy = vi.fn<() => void>();
+  const stop = watchExternalChanges(fakeDb, spy, 100);
+  vi.advanceTimersByTime(100);
+  expect(spy).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(100);
+  expect(spy).toHaveBeenCalledTimes(1);
+  stop();
+});
+
+test('erro em onChange é logado e não interrompe mudanças seguintes', () => {
+  const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const boom = new Error('boom');
+  const spy = vi
+    .fn<() => void>()
+    .mockImplementationOnce(() => {
+      throw boom;
+    })
+    .mockImplementation(() => {});
+
+  const stop = watchExternalChanges(a, spy, 100);
+  mk(b);
+  vi.advanceTimersByTime(150);
+  expect(spy).toHaveBeenCalledTimes(1);
+  expect(errSpy).toHaveBeenCalledWith(boom);
+
+  mk(b);
+  vi.advanceTimersByTime(150);
+  expect(spy).toHaveBeenCalledTimes(2);
+  stop();
+});
+
+test('para o timer quando pragma lança e $client.open é false', () => {
+  let open = true;
+  let calls = 0;
+  const pragma = vi.fn<() => number>(() => {
+    calls += 1;
+    if (calls >= 2) {
+      open = false;
+      throw new Error('database connection is not open');
+    }
+    return 1;
+  });
+  const fakeDb = {
+    $client: {
+      get open() {
+        return open;
+      },
+      pragma,
+    },
+  } as unknown as Db;
+
+  const spy = vi.fn<() => void>();
+  watchExternalChanges(fakeDb, spy, 100);
+  vi.advanceTimersByTime(100);
+  pragma.mockClear();
+  vi.advanceTimersByTime(5_000);
+  expect(pragma).not.toHaveBeenCalled();
   expect(vi.getTimerCount()).toBe(0);
 });

@@ -17,13 +17,19 @@ export function watchExternalChanges(
     try {
       current = read();
     } catch {
-      // banco fechado: encerra em silêncio
-      clearInterval(timer);
+      if (db.$client.open === false) {
+        // Closed DB: stop quietly; transient errors (e.g. SQLITE_BUSY) retry next tick.
+        clearInterval(timer);
+      }
       return;
     }
     if (current !== last) {
       last = current;
-      onChange();
+      try {
+        onChange();
+      } catch (err) {
+        console.error(err);
+      }
     }
   }, intervalMs);
   return () => clearInterval(timer);

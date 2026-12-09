@@ -5,6 +5,9 @@ import { AppError } from '@shared/errors';
 import type { OpParsed } from '@shared/api';
 import type { Account, AccountWithBalance } from '@shared/schemas/account';
 
+// Inside db.transaction the handle has the same query API as Db.
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
 /** Soma com sinal: receita soma, despesa subtrai. Reutilizada pela Task 6. */
 export const signedSumSql = sql<number>`sum(case when ${transactions.kind} = 'income' then ${transactions.amountMinor} else -${transactions.amountMinor} end)`;
 
@@ -21,7 +24,7 @@ const accountColumns = {
 
 export const nowIso = sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`;
 
-export function getAccountOrThrow(db: Db, id: number): Account {
+export function getAccountOrThrow(db: Db | Tx, id: number): Account {
   const row = db
     .select(accountColumns)
     .from(accounts)
@@ -77,43 +80,58 @@ export function updateAccount(
   db: Db,
   input: OpParsed<'accounts.update'>,
 ): Account {
-  getAccountOrThrow(db, input.id);
-  const { id, ...fields } = input;
-  const set = Object.fromEntries(
-    Object.entries(fields).filter(([, v]) => v !== undefined),
+  return db.transaction(
+    (tx) => {
+      getAccountOrThrow(tx, input.id);
+      const { id, ...fields } = input;
+      const set = Object.fromEntries(
+        Object.entries(fields).filter(([, v]) => v !== undefined),
+      );
+      return tx
+        .update(accounts)
+        .set({ ...set, updatedAt: nowIso })
+        .where(eq(accounts.id, id))
+        .returning(accountColumns)
+        .get();
+    },
+    { behavior: 'immediate' },
   );
-  return db
-    .update(accounts)
-    .set({ ...set, updatedAt: nowIso })
-    .where(eq(accounts.id, id))
-    .returning(accountColumns)
-    .get();
 }
 
 export function setAccountArchived(
   db: Db,
   input: { id: number; archived: boolean },
 ): Account {
-  getAccountOrThrow(db, input.id);
-  return db
-    .update(accounts)
-    .set({ archived: input.archived, updatedAt: nowIso })
-    .where(eq(accounts.id, input.id))
-    .returning(accountColumns)
-    .get();
+  return db.transaction(
+    (tx) => {
+      getAccountOrThrow(tx, input.id);
+      return tx
+        .update(accounts)
+        .set({ archived: input.archived, updatedAt: nowIso })
+        .where(eq(accounts.id, input.id))
+        .returning(accountColumns)
+        .get();
+    },
+    { behavior: 'immediate' },
+  );
 }
 
 export function deleteAccount(db: Db, input: { id: number }): null {
-  getAccountOrThrow(db, input.id);
-  const used = db
-    .select({ id: transactions.id })
-    .from(transactions)
-    .where(and(eq(transactions.accountId, input.id)))
-    .limit(1)
-    .get();
-  if (used) {
-    throw new AppError('CONFLICT', 'errors.accountHasTransactions');
-  }
-  db.delete(accounts).where(eq(accounts.id, input.id)).run();
-  return null;
+  return db.transaction(
+    (tx) => {
+      getAccountOrThrow(tx, input.id);
+      const used = tx
+        .select({ id: transactions.id })
+        .from(transactions)
+        .where(and(eq(transactions.accountId, input.id)))
+        .limit(1)
+        .get();
+      if (used) {
+        throw new AppError('CONFLICT', 'errors.accountHasTransactions');
+      }
+      tx.delete(accounts).where(eq(accounts.id, input.id)).run();
+      return null;
+    },
+    { behavior: 'immediate' },
+  );
 }

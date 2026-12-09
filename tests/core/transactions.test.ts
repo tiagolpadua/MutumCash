@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import type { Db } from '@core/db/client';
 import { categories, transactions } from '@core/db/schema';
@@ -174,5 +174,28 @@ describe('transactions', () => {
     expect(deleteTransaction(db, { id: t.id })).toBeNull();
     expect(listTransactions(db, { month: '2026-12' })).toEqual([]);
     expect(code(() => deleteTransaction(db, { id: t.id }))).toBe('NOT_FOUND');
+  });
+
+  test('updateTransaction, toggleTransactionPaid e deleteTransaction usam transação immediate', () => {
+    const a = acc();
+    const t = createTransaction(db, base(a.id));
+    const spy = vi.spyOn(db, 'transaction');
+
+    updateTransaction(db, { id: t.id, description: 'Editado' });
+    expect(spy).toHaveBeenCalledWith(expect.any(Function), {
+      behavior: 'immediate',
+    });
+
+    spy.mockClear();
+    toggleTransactionPaid(db, { id: t.id });
+    expect(spy).toHaveBeenCalledWith(expect.any(Function), {
+      behavior: 'immediate',
+    });
+
+    spy.mockClear();
+    deleteTransaction(db, { id: t.id });
+    expect(spy).toHaveBeenCalledWith(expect.any(Function), {
+      behavior: 'immediate',
+    });
   });
 });
