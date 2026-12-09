@@ -4,12 +4,15 @@ directories:
   buildResources: build
 files:
   - '!**/.vscode/*'
-  - '!src/*'
+  - '!src/**'
   - '!electron.vite.config.{js,ts,mjs,cjs}'
   - '!{.oxlintrc.json,.oxfmtrc.json,dev-app-update.yml,CHANGELOG.md,README.md}'
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
-  - '!tests/*'
-  - '!docs/*'
+  - '!tests/**'
+  - '!docs/**'
+  - '!.superpowers/**'
+  - '!drizzle/**'
+  - '!ARCHITECTURE.md'
   - '!{vitest.config.mts,drizzle.config.ts,components.json}'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
 asarUnpack:

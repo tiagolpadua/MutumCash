@@ -15,7 +15,7 @@ O Next.js não se encaixa aqui:
 - **Build e dev:** [electron-vite](https://electron-vite.org), com HMR e builds separados para main, preload e renderer.
 - **Empacotamento:** **electron-builder** (dmg/zip no macOS, nsis no Windows, AppImage/deb/rpm no Linux), configurado em `electron-builder.yml`, incluindo os fuses de segurança.
 - **Renderer:** app de página única com **React 19 + TypeScript**.
-- **Rotas:** **TanStack Router** ou **React Router**, no modo _hash_ ou _memory_, porque o histórico normal do navegador não funciona com `file://`.
+- **Rotas:** **React Router** com `HashRouter`, porque o histórico normal do navegador não funciona com `file://`.
 
 ## 2. Bibliotecas da interface (renderer)
 
@@ -25,7 +25,7 @@ O Next.js não se encaixa aqui:
 | Estilo               | **Tailwind CSS v4** (`@tailwindcss/vite`)                                                                                        |                                                                                                                                  |
 | Tabelas (extratos)   | **TanStack Table** + **TanStack Virtual**                                                                                        | A virtualização mantém a lista leve mesmo com milhares de lançamentos.                                                           |
 | Gráficos             | **Recharts** (via shadcn/charts)                                                                                                 | Pizza por categoria, evolução do saldo, receita vs. despesa.                                                                     |
-| Formulários          | **react-hook-form** + **zod**                                                                                                    | Os mesmos schemas zod validam no main (ver seção 4).                                                                             |
+| Formulários          | **react-hook-form** + **zod**                                                                                                    | Os mesmos schemas zod validam no núcleo (ver seção 4).                                                                           |
 | Dados vindos do main | **TanStack Query**                                                                                                               | Cache, invalidação após cada alteração e estados de carregamento. Funciona com IPC no lugar de HTTP.                             |
 | Estado de UI         | **Zustand**                                                                                                                      | Mês selecionado, filtros, tema.                                                                                                  |
 | Datas                | **date-fns** + locale `ptBR`                                                                                                     |                                                                                                                                  |
@@ -55,21 +55,30 @@ O SQLite guarda tudo num único arquivo, permite transações (importante para t
 ```
 ┌──────────── renderer (React) ────────────┐
 │ UI · TanStack Query · Zustand            │
-│ chama window.api.transactions.list(...)  │
+│ window.api.invoke('transactions.list', …)│
+│ window.api.onDataChanged(cb)             │
 └───────────────┬──────────────────────────┘
-                │ contextBridge (preload)
-                │ API tipada, um canal por operação
+                │ contextBridge (preload, sandboxed)
+                │ um canal IPC por operação: api:<nome>
 ┌───────────────▼──────────── main ────────┐
-│ ipcMain.handle → valida (zod) → service  │
-│ services (regras: fatura, parcelas,      │
-│           recorrência, saldo)            │
-│ repositories (Drizzle) → better-sqlite3  │
+│ ipc.ts: ipcMain.handle → invoke()        │
+│ watch: avisa o renderer (data:changed)   │
+└───────────────┬──────────────────────────┘
+                │ chamada de função (sem Electron)
+┌───────────────▼──────────── core ────────┐
+│ invoke → valida (zod) → handlers →       │
+│ services (regras) → Drizzle →            │
+│ better-sqlite3                           │
 └──────────────────────────────────────────┘
 ```
 
-- **O renderer nunca acessa o banco diretamente.** Mantenha `contextIsolation: true` e `nodeIntegration: false`. Ative `sandbox: true` quando a API do preload estiver definida; o template veio com `sandbox: false`.
-- O **preload** expõe uma API pequena e tipada. Os tipos e schemas zod ficam em `src/shared/`, usados pelos dois lados.
-- Opcionalmente, **electron-trpc** dá tipagem de ponta a ponta sem escrever cada canal de IPC à mão.
+- **`src/core/` é o núcleo, só Node e nunca importa `electron`** (há um teste que garante isso). Contém o banco (`db/`), os `services/`, os `handlers`, o `invoke` e o `watch`. O main apenas injeta o caminho do banco e das migrações e liga o núcleo ao IPC.
+- **O contrato fica em `src/shared/api.ts`:** cada operação tem nome (`accounts.list`, `transactions.create`…), schema zod de entrada, **descrição em português** e a flag `destructive`. Os tipos de entrada e saída são derivados dele (`OpInput`, `OpOutput`).
+- O contrato foi pensado para ser reaproveitado por outros canais no futuro (servidor MCP, CLI): basta chamar `invoke(db, nome, entrada)` do núcleo. As descrições servem de documentação para as ferramentas e `destructive` marca as operações que pedem confirmação.
+- `invoke` devolve sempre um `Result` (`{ ok: true, data }` ou `{ ok: false, error }`), com erros de validação e de regra de negócio tipados em `src/shared/errors.ts`; nada é lançado através do IPC.
+- **Detecção de escritas externas:** o `watch` consulta `PRAGMA data_version` a cada segundo, valor que só muda quando **outra conexão** grava no mesmo arquivo. Nesse caso o main envia `data:changed` e o renderer invalida o cache do TanStack Query. Assim, uma escrita feita por CLI ou MCP aparece na tela sem reiniciar.
+- **O renderer nunca acessa o banco diretamente.** `contextIsolation: true`, `nodeIntegration: false` e `sandbox: true`. Por isso o preload é **empacotado em um único arquivo** pelo electron-vite (`externalizeDeps: false`), já que um preload em sandbox não pode usar `require` de módulos arbitrários.
+- O **preload** expõe só `invoke` e `onDataChanged`, tipados a partir de `src/shared/`.
 
 ## 5. Modelo de dados inicial
 
@@ -96,15 +105,24 @@ Calcule os saldos com SQL (`SUM`) em vez de guardar o valor pronto, pelo menos n
 
 ```
 src/
-  main/        index.ts, ipc/, services/, db/ (schema.ts, client.ts, migrations/)
+  shared/      api.ts (contrato), errors.ts, money.ts, dates.ts, schemas/ (zod)
+  core/        Node puro, sem electron
+    db/        schema.ts, client.ts (openDb + migrate), seed.ts (categorias)
+    services/  accounts, categories, transactions, summary
+    handlers.ts, invoke.ts, watch.ts
+  main/        index.ts, ipc.ts, paths.ts
   preload/     index.ts, index.d.ts
   renderer/    index.html
-    src/       main.tsx, App.tsx, routes/, components/ (ui/ = shadcn), features/, lib/
-  shared/      types.ts, schemas/ (zod), money.ts
+    src/       main.tsx, App.tsx, routes/ (accounts, transactions, overview),
+               components/ (ui/ = shadcn), hooks/, stores/, lib/
+drizzle/       migrações SQL geradas pelo drizzle-kit
+tests/         core/, main/, shared/, helpers/ (Vitest)
 ```
 
-`src/main/`, `src/preload/` e `src/renderer/` já existem (vindos do template do electron-vite). `src/shared/` e as subpastas do main ainda serão criadas; ao criar `src/shared/`, inclua essa pasta nos `include` do `tsconfig.node.json` e do `tsconfig.web.json`.
+Aliases: `@shared/*` (todos), `@core/*` (main e testes) e `@renderer/*` (renderer). O renderer nunca importa `@core`.
+
+No pacote final, o `better-sqlite3` fica em `app.asar.unpacked` (`asarUnpack`) e a pasta `drizzle/` vai para `Resources/drizzle` (`extraResources`). `src/`, `tests/`, `docs/` e `.superpowers/` ficam de fora do `app.asar`.
 
 ## Resumo
 
-electron-vite + electron-builder como base. No renderer: React 19, shadcn/ui + Tailwind, TanStack Query/Table/Router, react-hook-form + zod e Recharts. No main: services e um banco **SQLite via better-sqlite3 + Drizzle** em `userData`, acessado pelo renderer apenas por IPC tipado através do preload.
+electron-vite + electron-builder como base. No renderer: React 19, shadcn/ui + Tailwind, TanStack Query/Table/Router, react-hook-form + zod e Recharts. Um núcleo Node (`src/core/`) com services e **SQLite via better-sqlite3 + Drizzle** em `userData`, exposto por um contrato único (`src/shared/api.ts`) que o renderer acessa por IPC tipado através do preload e que outros canais (MCP, CLI) poderão reaproveitar.
