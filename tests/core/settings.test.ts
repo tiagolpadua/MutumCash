@@ -1,4 +1,8 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { openDb } from '@core/db/client';
 import { categories } from '@core/db/schema';
 import { invoke } from '@core/invoke';
 import { createAccount } from '@core/services/accounts';
@@ -183,5 +187,25 @@ describe('settings', () => {
       ok: true,
       data: { minorDigits: 3 },
     });
+  });
+});
+
+describe('settings across connections', () => {
+  test('second connection initialize → CONFLICT settingsAlreadyInitialized', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mutum-settings-'));
+    const file = join(dir, 'test.db');
+    const a = openDb(file, 'drizzle');
+    const b = openDb(file, 'drizzle');
+    try {
+      const input = { language: 'en', region: 'US', currency: 'USD' } as const;
+      initializeSettings(a, input);
+      const err = thrown(() => initializeSettings(b, input));
+      expect(err.code).toBe('CONFLICT');
+      expect(err.key).toBe('errors.settingsAlreadyInitialized');
+    } finally {
+      a.$client.close();
+      b.$client.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

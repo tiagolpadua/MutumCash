@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { categories } from '../db/schema';
 import type { Language } from '@shared/i18n';
@@ -36,7 +36,6 @@ export function listCategories(
   const language = getSettings(db)?.language;
   const q = db.select(listColumns).from(categories);
   return (input.kind ? q.where(eq(categories.kind, input.kind)) : q)
-    .orderBy(asc(categories.name), asc(categories.id))
     .all()
     .map((c) => ({
       id: c.id,
@@ -46,7 +45,9 @@ export function listCategories(
       color: c.color,
       icon: c.icon,
     }))
-    .toSorted((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
+    .toSorted(
+      (a, b) => a.name.localeCompare(b.name, language ?? 'en') || a.id - b.id,
+    );
 }
 
 export function getCategoryOrThrow(db: Db, id: number): Category {

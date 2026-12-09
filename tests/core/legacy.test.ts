@@ -66,6 +66,23 @@ describe('applyLegacyDefaults', () => {
     );
   });
 
+  test('skips a seed_key already held by another row (no throw)', () => {
+    const db = createEmptyDb();
+    db.insert(categories)
+      .values([
+        { name: 'Custom', kind: 'expense', seedKey: 'food' },
+        { name: 'Alimentação', kind: 'expense' },
+      ])
+      .run();
+    expect(() => applyLegacyDefaults(db)).not.toThrow();
+    const row = db
+      .select()
+      .from(categories)
+      .all()
+      .find((r) => r.name === 'Alimentação');
+    expect(row?.seedKey).toBeNull();
+  });
+
   test('a legacy DB with only an account counts as data', () => {
     const db = createEmptyDb();
     db.insert(accounts).values({ name: 'a', type: 'checking' }).run();
