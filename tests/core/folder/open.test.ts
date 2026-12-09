@@ -828,4 +828,47 @@ describe('openFolder copy, move, conflict copies and lock', () => {
       heartbeatAt: currentTime.toISOString(),
     });
   });
+
+  test('recovers leftover work.db.before-restore when work.db is missing', async () => {
+    const { cacheDir } = await makeFolder(folderDir, makeDepsA(), ['Original']);
+    const workDbPath = join(cacheDir, 'work.db');
+    const beforeRestorePath = `${workDbPath}.before-restore`;
+
+    await rename(workDbPath, beforeRestorePath);
+    expect(await exists(workDbPath)).toBe(false);
+    expect(await exists(beforeRestorePath)).toBe(true);
+
+    const res = await openFolder(folderDir, makeDepsA(), neverAsk);
+    expect(res.kind).toBe('ok');
+    if (res.kind !== 'ok') return;
+    trackDb(res.folder.db);
+
+    expect(accountNames(res.folder.db)).toEqual(['Original']);
+    expect(await exists(beforeRestorePath)).toBe(false);
+    expect(res.publishNow).toBe(false);
+  });
+
+  test('deletes leftover work.db.before-restore when work.db is present and schedules publish', async () => {
+    const { cacheDir } = await makeFolder(folderDir, makeDepsA(), ['Original']);
+    const workDbPath = join(cacheDir, 'work.db');
+    const beforeRestorePath = `${workDbPath}.before-restore`;
+
+    // Simulate a crash right after swapping in the restored db, before removing .before-restore
+    await rename(workDbPath, beforeRestorePath);
+    const restoredDb = openDb(workDbPath, 'drizzle');
+    restoredDb
+      .insert(accounts)
+      .values({ name: 'Restored', type: 'savings', initialBalanceMinor: 2000 })
+      .run();
+    restoredDb.$client.close();
+
+    const res = await openFolder(folderDir, makeDepsA(), neverAsk);
+    expect(res.kind).toBe('ok');
+    if (res.kind !== 'ok') return;
+    trackDb(res.folder.db);
+
+    expect(accountNames(res.folder.db)).toEqual(['Restored']);
+    expect(await exists(beforeRestorePath)).toBe(false);
+    expect(res.publishNow).toBe(true);
+  });
 });

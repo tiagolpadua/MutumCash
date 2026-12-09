@@ -35,7 +35,9 @@
     "backupInvalid": "Este archivo no es una copia de seguridad válida de MutumCash",
     "backupNewerSchema": "Esta copia de seguridad fue creada por una versión más reciente de MutumCash",
     "backupNewerFormat": "Esta copia de seguridad usa un formato más reciente que esta versión de MutumCash no puede abrir",
-    "backupWriteFailed": "No se pudo guardar el archivo de copia de seguridad en {{path}}"
+    "backupWriteFailed": "No se pudo guardar el archivo de copia de seguridad en {{path}}",
+    "restoreFailed": "No se pudo restaurar la copia de seguridad. Se conservaron tus datos anteriores.",
+    "restoreDuringConflict": "Resuelve el conflicto de sincronización antes de restaurar una copia de seguridad"
   },
   "validation": {
     "invalidId": "Identificador no válido",

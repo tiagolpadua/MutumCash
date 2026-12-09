@@ -1,9 +1,11 @@
 import { rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { AppError } from '@shared/errors';
 import type { SyncStatus } from '@shared/folder';
 import { openDb, type Db } from '../db/client';
 import { watchExternalChanges } from '../watch';
 import {
+  BEFORE_RESTORE_SUFFIX,
   DB_FILE,
   HEARTBEAT_MS,
   MANIFEST_FILE,
@@ -23,6 +25,7 @@ export type FolderSessionOpts = {
   onStatus?: (status: SyncStatus) => void;
   onExternalChange?: () => void;
   publishFn?: typeof publish;
+  openDbFn?: typeof openDb;
 };
 
 /**
@@ -35,6 +38,7 @@ export class FolderSession {
   private readonly deps: FolderDeps;
   private readonly opts: FolderSessionOpts;
   private readonly publishFn: typeof publish;
+  private readonly openDbFn: typeof openDb;
   private readonly openedAt: string;
 
   private currentDb: Db;
@@ -47,7 +51,7 @@ export class FolderSession {
   private retryDelayMs = RETRY_BASE_MS;
 
   private inFlightPublish: Promise<PublishResult> | null = null;
-  private inFlightResolve: Promise<void> | null = null;
+  private inFlightSwap: Promise<void> | null = null;
   private stopWatchFn: (() => void) | null = null;
   private closed = false;
   private disposed = false;
@@ -62,6 +66,7 @@ export class FolderSession {
     this.deps = deps;
     this.opts = opts;
     this.publishFn = opts.publishFn ?? publish;
+    this.openDbFn = opts.openDbFn ?? openDb;
     this.openedAt = deps.now().toISOString();
 
     this.currentDb = folder.db;
@@ -116,16 +121,155 @@ export class FolderSession {
     if (this.closed) {
       return Promise.resolve();
     }
-    if (this.inFlightResolve) {
-      return this.inFlightResolve;
+    return this.enqueueSwap(() => this.doResolveConflict(choice));
+  }
+
+  /**
+   * Replace the open working database with a validated backup DB file,
+   * migrating it outside `work.db` before swapping and publishing the result.
+   */
+  restore(validatedDbPath: string): Promise<void> {
+    // Stage 3: refuse here while another MutumCash process has work.db open.
+    if (this.closed) {
+      return Promise.resolve();
     }
-    const pending = this.doResolveConflict(choice).finally(() => {
-      if (this.inFlightResolve === pending) {
-        this.inFlightResolve = null;
+    return this.enqueueSwap(() => this.doRestore(validatedDbPath));
+  }
+
+  private enqueueSwap(fn: () => Promise<void>): Promise<void> {
+    const prev = this.inFlightSwap ?? Promise.resolve();
+    const next = prev.then(fn, fn);
+    const tracked = next
+      .catch(() => {})
+      .finally(() => {
+        if (this.inFlightSwap === tracked) {
+          this.inFlightSwap = null;
+        }
+      });
+    this.inFlightSwap = tracked;
+    return next;
+  }
+
+  private assertNotConflicted(): void {
+    if (this.currentStatus.state === 'conflict') {
+      throw new AppError('CONFLICT', 'errors.restoreDuringConflict');
+    }
+  }
+
+  private async doRestore(validatedDbPath: string): Promise<void> {
+    this.assertNotConflicted();
+
+    this.clearTimer('debounce');
+    this.clearTimer('retry');
+    if (this.inFlightPublish) {
+      await this.inFlightPublish;
+    }
+    this.assertNotConflicted();
+
+    const incomingPath = join(this.folder.cacheDir, 'incoming.db');
+    await this.removeDbAndSidecars(incomingPath);
+    try {
+      await copyFileAtomic(validatedDbPath, incomingPath);
+      const stagedDb = this.openDbFn(incomingPath, this.deps.migrationsFolder);
+      if (stagedDb.$client.open) {
+        stagedDb.$client.close();
       }
-    });
-    this.inFlightResolve = pending;
-    return pending;
+    } catch {
+      await this.removeDbAndSidecars(incomingPath).catch(() => {});
+      throw new AppError('INTERNAL', 'errors.restoreFailed');
+    }
+
+    const workDbPath = join(this.folder.cacheDir, 'work.db');
+    await this.removeBeforeRestoreFiles(workDbPath);
+
+    this.stopWatch();
+    if (this.currentDb.$client.open) {
+      this.currentDb.$client.close();
+    }
+
+    await this.renameDbToBeforeRestore(workDbPath);
+
+    let newDb: Db;
+    try {
+      await rename(incomingPath, workDbPath);
+      await rm(`${incomingPath}-wal`, { force: true }).catch(() => {});
+      await rm(`${incomingPath}-shm`, { force: true }).catch(() => {});
+      newDb = this.openDbFn(workDbPath, this.deps.migrationsFolder);
+    } catch {
+      await this.removeDbAndSidecars(workDbPath).catch(() => {});
+      await this.removeDbAndSidecars(incomingPath).catch(() => {});
+      await this.restoreBeforeRestoreFiles(workDbPath);
+      const oldDb = this.openDbFn(workDbPath, this.deps.migrationsFolder);
+      this.currentDb = oldDb;
+      this.folder.db = oldDb;
+      if (!this.closed) {
+        this.startWatching();
+      }
+      throw new AppError('INTERNAL', 'errors.restoreFailed');
+    }
+
+    this.currentDb = newDb;
+    this.folder.db = newDb;
+    await this.removeBeforeRestoreFiles(workDbPath).catch(() => {});
+
+    if (this.closed) {
+      return;
+    }
+
+    this.startWatching();
+    this.opts.onExternalChange?.();
+    await this.publishNow();
+  }
+
+  private async removeDbAndSidecars(dbPath: string): Promise<void> {
+    await rm(dbPath, { force: true });
+    await rm(`${dbPath}-wal`, { force: true });
+    await rm(`${dbPath}-shm`, { force: true });
+  }
+
+  private async removeBeforeRestoreFiles(workDbPath: string): Promise<void> {
+    await rm(`${workDbPath}${BEFORE_RESTORE_SUFFIX}`, { force: true });
+    await rm(`${workDbPath}-wal${BEFORE_RESTORE_SUFFIX}`, { force: true });
+    await rm(`${workDbPath}-shm${BEFORE_RESTORE_SUFFIX}`, { force: true });
+  }
+
+  private async renameIfExists(from: string, to: string): Promise<void> {
+    if (await exists(from)) {
+      await rename(from, to);
+    }
+  }
+
+  private async renameDbToBeforeRestore(workDbPath: string): Promise<void> {
+    await rename(workDbPath, `${workDbPath}${BEFORE_RESTORE_SUFFIX}`);
+    await Promise.all(
+      ['-wal', '-shm'].map((suffix) =>
+        this.renameIfExists(
+          `${workDbPath}${suffix}`,
+          `${workDbPath}${suffix}${BEFORE_RESTORE_SUFFIX}`,
+        ),
+      ),
+    );
+  }
+
+  private async restoreBeforeRestoreFiles(workDbPath: string): Promise<void> {
+    await rename(`${workDbPath}${BEFORE_RESTORE_SUFFIX}`, workDbPath);
+    await Promise.all(
+      ['-wal', '-shm'].map((suffix) =>
+        this.renameIfExists(
+          `${workDbPath}${suffix}${BEFORE_RESTORE_SUFFIX}`,
+          `${workDbPath}${suffix}`,
+        ),
+      ),
+    );
+  }
+
+  private async drainSwaps(): Promise<void> {
+    const pending = this.inFlightSwap;
+    if (!pending) {
+      return;
+    }
+    await pending;
+    return this.drainSwaps();
   }
 
   private async doResolveConflict(
@@ -279,7 +423,7 @@ export class FolderSession {
         return;
       }
 
-      const newDb = openDb(workDbPath, this.deps.migrationsFolder);
+      const newDb = this.openDbFn(workDbPath, this.deps.migrationsFolder);
       this.currentDb = newDb;
       this.folder.db = newDb;
       this.folder.publishedAt = manifest.publishedAt;
@@ -359,9 +503,7 @@ export class FolderSession {
     this.stopWatch();
 
     const finishWork = async (): Promise<PublishResult> => {
-      if (this.inFlightResolve) {
-        await this.inFlightResolve.catch(() => {});
-      }
+      await this.drainSwaps();
       if (!this.currentDb.$client.open) {
         return { kind: 'error', error: new Error('Database closed') };
       }

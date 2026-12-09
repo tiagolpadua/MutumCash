@@ -4,6 +4,7 @@ export const LOCK_FILE = 'mutumcash.lock.json';
 export const BACKUPS_DIR = 'backups';
 export const MACHINE_FILE = 'machine.json';
 export const RECENT_FILE = 'recent.json';
+export const BEFORE_RESTORE_SUFFIX = '.before-restore';
 
 export const MANIFEST_FORMAT = 1;
 export const RECENT_MAX = 10;

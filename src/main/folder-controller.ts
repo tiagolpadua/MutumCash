@@ -15,6 +15,7 @@ import {
 } from '@core/folder/recent';
 import { FolderSession } from '@core/folder/session';
 import type { FolderDeps, OpenFolder } from '@core/folder/types';
+import { AppError } from '@shared/errors';
 import type { FolderState, RecentEntry, SyncStatus } from '@shared/folder';
 
 export const FOLDER_CHANGED_CHANNEL = 'folder:changed';
@@ -26,6 +27,7 @@ export type ControllerDeps = FolderDeps & {
   showError: (key: string) => void;
   onState: (s: FolderState) => void;
   onDataChanged: () => void;
+  onSessionChange?: (session: FolderSession | null) => void;
   reveal: (path: string) => void;
 };
 
@@ -160,6 +162,24 @@ export class FolderController {
     await this.currentSession.resolveConflict(choice);
   }
 
+  /**
+   * Restore a validated backup database into the active folder session,
+   * running `beforeSwap` first inside the exclusive lifecycle queue.
+   */
+  async restore(
+    validatedDbPath: string,
+    beforeSwap: (session: FolderSession) => void | Promise<void>,
+  ): Promise<void> {
+    return this.runExclusive(async () => {
+      const session = this.currentSession;
+      if (session === null) {
+        throw new AppError('NO_FOLDER', 'errors.noFolder');
+      }
+      await beforeSwap(session);
+      await session.restore(validatedDbPath);
+    });
+  }
+
   /** Reveal the currently open folder in the OS file manager. */
   reveal(): void {
     if (!this.currentSession) {
@@ -176,6 +196,7 @@ export class FolderController {
       return;
     }
     this.currentSession = null;
+    this.deps.onSessionChange?.(null);
     await session.close({ timeoutMs: QUIT_TIMEOUT_MS });
   }
 
@@ -225,6 +246,7 @@ export class FolderController {
     await session.close();
     if (this.currentSession === session) {
       this.currentSession = null;
+      this.deps.onSessionChange?.(null);
     }
     await this.emitState();
     return true;
@@ -328,6 +350,7 @@ export class FolderController {
       },
     });
     this.currentSession = session;
+    this.deps.onSessionChange?.(session);
     this.deps.onState(this.openState(session));
     if (publishNow) {
       void session.publishNow();

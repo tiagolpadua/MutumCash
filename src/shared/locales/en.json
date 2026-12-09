@@ -35,7 +35,9 @@
     "backupInvalid": "This file is not a valid MutumCash backup",
     "backupNewerSchema": "This backup was created by a newer version of MutumCash",
     "backupNewerFormat": "This backup uses a newer format that this version of MutumCash cannot open",
-    "backupWriteFailed": "Could not write the backup file to {{path}}"
+    "backupWriteFailed": "Could not write the backup file to {{path}}",
+    "restoreFailed": "Could not restore the backup. Your previous data was kept.",
+    "restoreDuringConflict": "Resolve the sync conflict before restoring a backup"
   },
   "validation": {
     "invalidId": "Invalid identifier",

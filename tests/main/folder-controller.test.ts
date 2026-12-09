@@ -713,6 +713,64 @@ describe('FolderController', () => {
     await pendingOpen;
     expect(controller.session).toBeNull();
   });
+
+  test('restore throws NO_FOLDER when no session is open', async () => {
+    const deps = createTestDeps();
+    const controller = trackController(new FolderController(deps));
+    const beforeSwap = vi.fn<() => void>();
+
+    await expect(
+      controller.restore('/tmp/some-backup.db', beforeSwap),
+    ).rejects.toMatchObject({
+      code: 'NO_FOLDER',
+      key: 'errors.noFolder',
+    });
+    expect(beforeSwap).not.toHaveBeenCalled();
+  });
+
+  test('restore does not call session.restore when beforeSwap throws', async () => {
+    const folderA = join(root, 'FolderA');
+    await seedFolder(folderA);
+    const deps = createTestDeps({ pickFolder: async () => folderA });
+    const controller = trackController(new FolderController(deps));
+    await controller.open();
+
+    const session = controller.session!;
+    const restoreSpy = vi.spyOn(session, 'restore').mockResolvedValue();
+
+    await expect(
+      controller.restore('/tmp/some-backup.db', () => {
+        throw new Error('safety backup failed');
+      }),
+    ).rejects.toThrow('safety backup failed');
+
+    expect(restoreSpy).not.toHaveBeenCalled();
+  });
+
+  test('onSessionChange fires with session on open and null on close/quit', async () => {
+    const folderA = join(root, 'FolderA');
+    await seedFolder(folderA);
+    const seen: Array<FolderSession | null> = [];
+    const deps = createTestDeps({
+      pickFolder: async () => folderA,
+      onSessionChange: (s) => seen.push(s),
+    });
+    const controller = trackController(new FolderController(deps));
+
+    await controller.open();
+    const firstSession = controller.session!;
+    expect(seen).toEqual([firstSession]);
+
+    await controller.close();
+    expect(seen).toEqual([firstSession, null]);
+
+    await controller.open();
+    const secondSession = controller.session!;
+    expect(seen).toEqual([firstSession, null, secondSession]);
+
+    await controller.quit();
+    expect(seen).toEqual([firstSession, null, secondSession, null]);
+  });
 });
 
 describe('registerFolderIpc', () => {

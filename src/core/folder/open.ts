@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { readdir, realpath, rm } from 'node:fs/promises';
+import { readdir, realpath, rename, rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { openDb, type Db } from '../db/client';
 import * as schema from '../db/schema';
-import { DB_FILE } from './constants';
+import { BEFORE_RESTORE_SUFFIX, DB_FILE } from './constants';
 import { copyFileAtomic, exists, sha256File } from './fsutil';
 import {
   isLockFresh,
@@ -83,6 +83,32 @@ async function safeRealpath(path: string): Promise<string | null> {
 async function removeWalSidecars(dbPath: string): Promise<void> {
   await rm(`${dbPath}-wal`, { force: true });
   await rm(`${dbPath}-shm`, { force: true });
+}
+
+async function recoverInterruptedRestore(cacheDir: string): Promise<void> {
+  const workDbPath = join(cacheDir, 'work.db');
+  const beforeRestorePath = `${workDbPath}${BEFORE_RESTORE_SUFFIX}`;
+  if (!(await exists(beforeRestorePath))) {
+    return;
+  }
+
+  if (await exists(workDbPath)) {
+    await rm(beforeRestorePath, { force: true });
+    await rm(`${workDbPath}-wal${BEFORE_RESTORE_SUFFIX}`, { force: true });
+    await rm(`${workDbPath}-shm${BEFORE_RESTORE_SUFFIX}`, { force: true });
+    return;
+  }
+
+  await removeWalSidecars(workDbPath);
+  await rename(beforeRestorePath, workDbPath);
+  await Promise.all(
+    ['-wal', '-shm'].map(async (suffix) => {
+      const backupSidecar = `${workDbPath}${suffix}${BEFORE_RESTORE_SUFFIX}`;
+      if (await exists(backupSidecar)) {
+        await rename(backupSidecar, `${workDbPath}${suffix}`);
+      }
+    }),
+  );
 }
 
 async function snapshotWorkDb(
@@ -326,6 +352,8 @@ export async function openFolder(
     validated.manifest,
     deps,
   );
+
+  await recoverInterruptedRestore(cacheDir);
 
   const outcome = await reconcile(
     path,
