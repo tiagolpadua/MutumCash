@@ -31,7 +31,11 @@
     "settingsNotInitialized": "Settings have not been initialized yet",
     "noFolder": "No data folder is open",
     "backupDirMissing": "The backup folder {{dir}} is not available",
-    "backupDirInvalid": "{{dir}} is not a folder MutumCash can write to"
+    "backupDirInvalid": "{{dir}} is not a folder MutumCash can write to",
+    "backupInvalid": "This file is not a valid MutumCash backup",
+    "backupNewerSchema": "This backup was created by a newer version of MutumCash",
+    "backupNewerFormat": "This backup uses a newer format that this version of MutumCash cannot open",
+    "backupWriteFailed": "Could not write the backup file to {{path}}"
   },
   "validation": {
     "invalidId": "Invalid identifier",

@@ -31,7 +31,11 @@
     "settingsNotInitialized": "As configurações ainda não foram inicializadas",
     "noFolder": "Nenhuma pasta de dados aberta",
     "backupDirMissing": "A pasta de backups {{dir}} não está disponível",
-    "backupDirInvalid": "{{dir}} não é uma pasta em que o MutumCash possa gravar"
+    "backupDirInvalid": "{{dir}} não é uma pasta em que o MutumCash possa gravar",
+    "backupInvalid": "Este arquivo não é um backup válido do MutumCash",
+    "backupNewerSchema": "Este backup foi criado por uma versão mais recente do MutumCash",
+    "backupNewerFormat": "Este backup usa um formato mais recente que esta versão do MutumCash não consegue abrir",
+    "backupWriteFailed": "Não foi possível gravar o arquivo de backup em {{path}}"
   },
   "validation": {
     "invalidId": "Identificador inválido",

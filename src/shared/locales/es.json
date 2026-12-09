@@ -31,7 +31,11 @@
     "settingsNotInitialized": "La configuración aún no ha sido inicializada",
     "noFolder": "No hay ninguna carpeta de datos abierta",
     "backupDirMissing": "La carpeta de copias de seguridad {{dir}} no está disponible",
-    "backupDirInvalid": "{{dir}} no es una carpeta en la que MutumCash pueda escribir"
+    "backupDirInvalid": "{{dir}} no es una carpeta en la que MutumCash pueda escribir",
+    "backupInvalid": "Este archivo no es una copia de seguridad válida de MutumCash",
+    "backupNewerSchema": "Esta copia de seguridad fue creada por una versión más reciente de MutumCash",
+    "backupNewerFormat": "Esta copia de seguridad usa un formato más reciente que esta versión de MutumCash no puede abrir",
+    "backupWriteFailed": "No se pudo guardar el archivo de copia de seguridad en {{path}}"
   },
   "validation": {
     "invalidId": "Identificador no válido",

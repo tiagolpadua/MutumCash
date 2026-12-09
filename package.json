@@ -3,7 +3,7 @@
   "productName": "MutumCash",
   "version": "1.0.0",
   "private": true,
-  "description": "Gerenciador de finan\u00e7as pessoais local",
+  "description": "Gerenciador de finanças pessoais local",
   "keywords": [],
   "license": "MIT",
   "author": {
@@ -54,6 +54,7 @@
     "cmdk": "^1.1.1",
     "date-fns": "^4.4.0",
     "drizzle-orm": "^0.45.4",
+    "fflate": "^0.8.4",
     "i18next": "^27.2.11",
     "lucide-react": "^1.89.0",
     "radix-ui": "^1.8.4",
