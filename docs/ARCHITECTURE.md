@@ -52,7 +52,7 @@ SQLite WAL mode uses three files (`.db`, `-wal`, `-shm`) and expects local stora
 - **Opening & reconciliation (`src/core/folder/open.ts`):** `openFolder` validates `mutumcash.json`, checks `mutumcash.lock.json` (60 s heartbeat, 15 min stale threshold) and asks before opening if another machine has a fresh lock, verifies `mutumcash.db` SHA-256 against the manifest (aborting as "still syncing" on mismatch), and reconciles `work.db` using `state.json` (`baseRevision`, `baseSha256`). Newer folder revisions replace an unchanged local copy, unpushed local changes trigger an immediate publish, and any divergence or conflict prompts the user (`useFolder` / `keepMine` / `cancel`) and saves the losing database under `backups/`.
 - **Publishing (`src/core/folder/publish.ts`, `src/core/folder/session.ts`):** `FolderSession` triggers `publish` after a 5 s write debounce, on **Save to Folder Now** (`Cmd/Ctrl+S`), and on folder close or app quit. `publish` snapshots `work.db` with `db.backup()` (`journal_mode=DELETE`), skips if the SHA-256 matches `baseSha256`, detects conflicts if the folder's `mutumcash.json` moved past `baseRevision`, atomically replaces `mutumcash.db` and `mutumcash.json` (`revision + 1`), and updates `state.json`. Failed writes leave data safe in `work.db` and retry with exponential backoff.
 
-See [docs/superpowers/specs/2026-12-08-data-folder-design.md](superpowers/specs/2026-12-08-data-folder-design.md) for the full folder layout, reconciliation table and design rationale.
+See [docs/superpowers/specs/archived/2026-12-08-data-folder-design.md](superpowers/specs/archived/2026-12-08-data-folder-design.md) for the full folder layout, reconciliation table and design rationale.
 
 ## 4. Process split
 
