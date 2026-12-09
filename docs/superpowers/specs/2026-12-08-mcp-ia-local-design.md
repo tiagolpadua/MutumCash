@@ -2,7 +2,7 @@
 
 > Etapa 3 do roadmap (fundação → backup → IA). Feita antes dos cartões, por decisão do Tiago. **Construída depois que o `feat/i18n` for mesclado no `main`** (decisão do Tiago): este design já usa os nomes, descrições e erros do i18n.
 >
-> Base: [fundação](2026-12-08-fundacao-contas-lancamentos-design.md), [i18n](2026-12-08-i18n-design.md), [backup](2026-12-08-backup-restore-design.md), [ARCHITECTURE.md](../../../ARCHITECTURE.md).
+> Base: [fundação](2026-12-08-fundacao-contas-lancamentos-design.md), [i18n](archived/2026-12-08-i18n-design.md), [backup](2026-12-08-backup-restore-design.md), [ARCHITECTURE.md](../../../ARCHITECTURE.md).
 
 ## Intenção e porquê
 
