@@ -10,7 +10,7 @@ files:
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
   - '!tests/*'
   - '!docs/*'
-  - '!{vitest.config.ts,drizzle.config.ts,components.json}'
+  - '!{vitest.config.mts,drizzle.config.ts,components.json}'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
 asarUnpack:
   - resources/**
