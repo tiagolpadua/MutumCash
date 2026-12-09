@@ -260,6 +260,7 @@ export function isRegion(code: string): boolean {
 const EURO_REGIONS = [
   'AT',
   'BE',
+  'BG',
   'CY',
   'DE',
   'EE',
@@ -285,6 +286,7 @@ const EURO_REGIONS = [
   'ME',
 ];
 
+// Regions not listed here fall back to USD.
 const REGION_CURRENCY: Record<string, string> = {
   // Americas
   US: 'USD',
@@ -317,6 +319,35 @@ const REGION_CURRENCY: Record<string, string> = {
   GY: 'GYD',
   SR: 'SRD',
   PR: 'USD',
+  VI: 'USD',
+  VG: 'USD',
+  TC: 'USD',
+  BQ: 'USD',
+  AS: 'USD',
+  GU: 'USD',
+  MP: 'USD',
+  UM: 'USD',
+  AG: 'XCD',
+  AI: 'XCD',
+  DM: 'XCD',
+  GD: 'XCD',
+  KN: 'XCD',
+  LC: 'XCD',
+  MS: 'XCD',
+  VC: 'XCD',
+  AW: 'AWG',
+  CW: 'ANG',
+  SX: 'ANG',
+  KY: 'KYD',
+  BM: 'BMD',
+  GL: 'DKK',
+  FK: 'FKP',
+  GF: 'EUR',
+  GP: 'EUR',
+  MQ: 'EUR',
+  BL: 'EUR',
+  MF: 'EUR',
+  PM: 'EUR',
   // Others
   GB: 'GBP',
   CH: 'CHF',

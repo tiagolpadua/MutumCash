@@ -27,7 +27,12 @@ describe('regions', () => {
     expect(defaultCurrencyForRegion('DE')).toBe('EUR');
     expect(defaultCurrencyForRegion('CN')).toBe('CNY');
     expect(defaultCurrencyForRegion('KW')).toBe('KWD');
+    expect(defaultCurrencyForRegion('BG')).toBe('EUR');
+    expect(defaultCurrencyForRegion('KY')).toBe('KYD');
+    expect(defaultCurrencyForRegion('DM')).toBe('XCD');
+    expect(defaultCurrencyForRegion('CW')).toBe('ANG');
     expect(defaultCurrencyForRegion('ZZ')).toBe('USD');
+    expect(defaultCurrencyForRegion('AQ')).toBe('USD');
   });
 
   it('extracts the region from a locale tag', () => {
