@@ -7,6 +7,7 @@ import type {
   TransactionKind,
   TransactionRow,
 } from '@shared/schemas/transaction';
+import { Amount } from '@renderer/components/Amount';
 import { ConfirmDialog } from '@renderer/components/ConfirmDialog';
 import { TransactionForm } from '@renderer/components/TransactionForm';
 import { Button } from '@renderer/components/ui/button';
@@ -106,18 +107,9 @@ export function TransactionsRoute(): React.JSX.Element {
         header: () => <div className="text-right">Valor</div>,
         cell: ({ row }) => {
           const t = row.original;
-          const income = t.kind === 'income';
           return (
-            <div
-              className={cn(
-                'text-right tabular-nums',
-                income
-                  ? 'text-green-600 dark:text-green-400'
-                  : 'text-red-600 dark:text-red-400',
-              )}
-            >
-              {income ? '+' : '−'}
-              {formatCents(t.amountCents)}
+            <div className="text-right">
+              <Amount kind={t.kind} cents={t.amountCents} />
             </div>
           );
         },
