@@ -78,7 +78,7 @@ SQLite keeps everything in a single file, supports transactions (important for t
 
 ## 5. Data model
 
-- `settings`: single row with the installation's language, region, currency and minor digits (see section 8).
+- `settings`: key/value table with `language`, `region` and `currency` rows (see section 8). The number of minor digits is derived from the currency when read, not stored.
 - `accounts`: checking, savings, wallet; with an initial balance.
 - `credit_cards`: closing day and due day.
 - `invoices`: statement per card and month.
@@ -125,10 +125,10 @@ In the final package, `better-sqlite3` sits in `app.asar.unpacked` (`asarUnpack`
 
 Languages: `en`, `pt-BR`, `es`. English is the fallback and the source of truth.
 
-- **Locale files:** `src/shared/locales/{en,pt-BR,es}.json`, with i18next `{{param}}` interpolation. `src/shared/i18n.ts` exports `SUPPORTED_LANGUAGES`, `resources`, `createI18n(language)` (an independent i18next instance, usable from core and tests), `matchLanguage` (maps system locales to a supported language by language prefix, defaulting to English) and `formattingLocale`.
+- **Locale files:** `src/shared/locales/{en,pt-BR,es}.json`, with i18next `{{param}}` interpolation. `src/shared/i18n.ts` exports `SUPPORTED_LANGUAGES` (the single list: the `Language` type, the settings zod schema and the language picker derive from it), `resources` (typed `Record<Language, …>`), `createI18n(language)` (an independent i18next instance, usable from core and tests), `matchLanguage` (maps system locales to a supported language by language prefix, defaulting to English) and `formattingLocale`.
 - **Renderer runtime:** `src/renderer/src/lib/i18n.ts` creates the react-i18next instance and `setLanguage`; `lib/settings.tsx` provides the stored settings and drives the language.
 - **Errors carry keys, not text.** Core code throws `AppError(code, key, params)`; `invoke` returns `{ code, key, params, message }`, where `message` is the English rendering (for logs, MCP and CLI). The UI translates `key` with `params` and falls back to `message`. Zod issues map to `validation.*` keys (for example `validation.invalidField` with a `field` param). A test checks that every key used by `src/core` exists in `en.json`.
-- **Settings:** the `settings` table holds one row (language, region, currency, minor digits). Contract operations: `settings.get` (returns `null` before the first run), `settings.initialize` (first run only; a second call fails with `CONFLICT`; seeds the default categories in the chosen language) and `settings.update`. The renderer shows the **Welcome** screen while `settings.get` is `null` and a **Settings** screen afterwards.
+- **Settings:** the `settings` table is key/value, with `language`, `region` and `currency` rows; `minorDigits` is derived from the currency at read time. Contract operations: `settings.get` (returns `null` before the first run), `settings.initialize` (first run only; a second call fails with `CONFLICT`; seeds the default categories in the chosen language) and `settings.update`. The renderer shows the **Welcome** screen while `settings.get` is `null` and a **Settings** screen afterwards.
 - **Formatting locale:** `formattingLocale(language, region)` is the language subtag plus the region, for example `pt-BR` + `PT` gives `pt-PT` and `es` + `MX` gives `es-MX`. Numbers, currency and dates use `Intl` with that locale; date-fns uses the locale picked by `dateFnsLocale`.
 - **Currency:** one per installation, with its number of minor digits (0, 2 or 3). When accounts already exist, changing the currency requires `confirmRelabel: true` (amounts are **not** converted, only the label changes; otherwise `errors.currencyRelabelNeedsConfirmation`), and it is refused with `errors.currencyChangeBlocked` if the number of minor digits would change. With no accounts, any change is allowed.
 - **Default categories:** seeded with a stable `seed_key` and named from `categories.<seed_key>` in the active language. When listing, the core translates the names of rows that have a `seed_key`, so changing the language renames them; user-created categories (null `seed_key`) keep their stored name. Databases that predate settings are upgraded when opened as `pt-BR`/`BR`/`BRL`, with `seed_key` backfilled; opening an empty database seeds nothing.

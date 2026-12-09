@@ -18,10 +18,15 @@ export function formatMonthLabel(month: string, locale: string): string {
   }).format(monthToLocalDate(month));
 }
 
+const DATE_FNS_LOCALES: Record<Language, Locale> = {
+  en: enUS,
+  'pt-BR': ptBR,
+  es,
+};
+
+/** Typed as Record<Language, Locale>: a missing mapping fails typecheck. */
 export function dateFnsLocale(language: Language): Locale {
-  if (language === 'pt-BR') return ptBR;
-  if (language === 'es') return es;
-  return enUS;
+  return DATE_FNS_LOCALES[language];
 }
 
 const SUNDAY_REGIONS = new Set(['US', 'BR', 'MX', 'CA', 'JP']);

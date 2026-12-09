@@ -3,16 +3,17 @@ import en from './locales/en.json';
 import es from './locales/es.json';
 import ptBR from './locales/pt-BR.json';
 
-export type Language = 'en' | 'pt-BR' | 'es';
+/** Single list of supported languages; `Language` and the schema derive from it. */
+export const SUPPORTED_LANGUAGES = [
+  { code: 'en', name: 'English' },
+  { code: 'pt-BR', name: 'Português (Brasil)' },
+  { code: 'es', name: 'Español' },
+] as const;
 
-export const SUPPORTED_LANGUAGES: readonly { code: Language; name: string }[] =
-  [
-    { code: 'en', name: 'English' },
-    { code: 'pt-BR', name: 'Português (Brasil)' },
-    { code: 'es', name: 'Español' },
-  ];
+export type Language = (typeof SUPPORTED_LANGUAGES)[number]['code'];
 
-export const resources = {
+// Typed as Record<Language, …>: a language without a resource fails typecheck.
+export const resources: Record<Language, { translation: object }> = {
   en: { translation: en },
   'pt-BR': { translation: ptBR },
   es: { translation: es },

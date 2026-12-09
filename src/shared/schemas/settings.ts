@@ -1,13 +1,11 @@
 import { z } from 'zod';
-import type { Language } from '../i18n';
+import { SUPPORTED_LANGUAGES, type Language } from '../i18n';
 import { isSupportedCurrency } from '../money';
 import { isRegion } from '../regions';
 
 export const languageSchema = z.enum(
-  ['en', 'pt-BR', 'es'] as const satisfies readonly Language[],
-  {
-    error: 'validation.invalidLanguage',
-  },
+  SUPPORTED_LANGUAGES.map((l) => l.code) as [Language, ...Language[]],
+  { error: 'validation.invalidLanguage' },
 );
 
 export const regionSchema = z
