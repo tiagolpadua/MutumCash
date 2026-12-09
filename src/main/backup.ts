@@ -94,8 +94,18 @@ function isInspectArg(
 ): value is { path: string } | { pick: true } {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
-  if (v['pick'] === true) return true;
+  if ('pick' in v) {
+    return v['pick'] === true && !('path' in v);
+  }
   return typeof v['path'] === 'string' && v['path'].length > 0;
+}
+
+function removeWorkDir(dir: string): void {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {
+    // best-effort temp cleanup
+  }
 }
 
 /**
@@ -121,11 +131,7 @@ export function createBackupController(deps: BackupDeps): BackupController {
     if (!held) return;
     const dir = held.workDir;
     held = null;
-    try {
-      rmSync(dir, { recursive: true, force: true });
-    } catch {
-      // best-effort temp cleanup
-    }
+    removeWorkDir(dir);
   }
 
   function startScheduler(): void {
@@ -174,11 +180,19 @@ export function createBackupController(deps: BackupDeps): BackupController {
           backupDir: cfg.backupDir,
           autoBackup: cfg.autoBackup,
         };
+        const dirChanged = next.backupDir !== config.backupDir;
         writeBackupConfig(deps.paths.configFile, next);
         config = next;
+        if (dirChanged || !config.autoBackup) {
+          lastAuto = null;
+        }
         if (config.autoBackup) {
           if (started) {
+            const wasRunning = scheduler !== null;
             startScheduler();
+            if (dirChanged && wasRunning) {
+              scheduler?.checkNow();
+            }
           }
         } else {
           stopScheduler();
@@ -245,7 +259,14 @@ export function createBackupController(deps: BackupDeps): BackupController {
           throw new AppError('NO_FOLDER', 'errors.noFolder');
         }
 
-        const zipPath = 'pick' in arg ? await deps.dialogs.openZip() : arg.path;
+        let zipPath: string | null;
+        if ('pick' in arg && arg.pick === true) {
+          zipPath = await deps.dialogs.openZip();
+        } else if ('path' in arg && typeof arg.path === 'string') {
+          zipPath = arg.path;
+        } else {
+          throw new AppError('VALIDATION', 'validation.invalidInput');
+        }
         if (zipPath === null) {
           return okResult(null);
         }
@@ -266,11 +287,7 @@ export function createBackupController(deps: BackupDeps): BackupController {
             appSchemaVersion: deps.appSchemaVersion,
           });
         } catch (err) {
-          try {
-            rmSync(workDir, { recursive: true, force: true });
-          } catch {
-            // best-effort temp cleanup
-          }
+          removeWorkDir(workDir);
           throw err;
         }
 
@@ -294,6 +311,7 @@ export function createBackupController(deps: BackupDeps): BackupController {
     },
 
     async restore(token: string): Promise<Result<{ createdAt: string }>> {
+      let workDirToClean: string | null = null;
       try {
         const session = deps.folders.session;
         if (!session) {
@@ -308,6 +326,8 @@ export function createBackupController(deps: BackupDeps): BackupController {
         }
 
         const currentHeld = held;
+        held = null;
+        workDirToClean = currentHeld.workDir;
         const createdAt = currentHeld.inspection.manifest.createdAt;
 
         await deps.folders.restore(
@@ -340,11 +360,14 @@ export function createBackupController(deps: BackupDeps): BackupController {
           },
         );
 
-        dropHeld();
         deps.notify();
         return okResult({ createdAt });
       } catch (err) {
         return errResult(err);
+      } finally {
+        if (workDirToClean !== null) {
+          removeWorkDir(workDirToClean);
+        }
       }
     },
 

@@ -123,7 +123,7 @@ src/
                folder.ts, theme.ts, i18n.ts, locales/ (en, pt-BR, es), schemas/ (zod)
   core/        plain Node, no electron
     db/        schema.ts, client.ts (openDb + migrate), seed.ts (categories), legacy.ts
-    backup/    create.ts, inspect.ts, list.ts, rotate.ts, auto.ts, config.ts, folder.ts, names.ts
+    backup/    create.ts, inspect.ts, auto.ts, config.ts, folder.ts, names.ts
     folder/    create.ts, open.ts, publish.ts, session.ts, manifest.ts,
                recent.ts, machine.ts, state.ts, snapshot.ts, import-legacy.ts,
                fsutil.ts, constants.ts, types.ts

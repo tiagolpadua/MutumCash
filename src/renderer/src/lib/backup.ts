@@ -25,6 +25,7 @@ export function useBackupList() {
   return useQuery({
     queryKey: ['backups'],
     queryFn: () => call('backup.list', {}),
+    meta: { silentError: true },
   });
 }
 
@@ -39,6 +40,7 @@ export function useBackupStatus() {
   return useQuery({
     queryKey: ['backupStatus'],
     queryFn: async () => unwrap(await window.api.backup.status()),
+    meta: { silentError: true },
   });
 }
 

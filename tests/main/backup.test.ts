@@ -482,6 +482,54 @@ describe('BackupController', () => {
       if (res.ok) throw new Error('expected expired');
       expect(res.error.key).toBe('errors.inspectionExpired');
     });
+
+    test('protects extractedDbPath from stop() and inspect() while restore is in flight and cleans up on settle', async () => {
+      const session = await makeSession({ onboard: true });
+      const h = await makeHarness(session);
+      const zipPath = join(h.root, 'in-flight.zip');
+      createBackup(session.db, {
+        outPath: zipPath,
+        kind: 'manual',
+        appVersion: '1.2.3',
+        folder: { id: session.folder.folderId, name: session.folder.name },
+        now: new Date('2026-12-08T10:00:00.000Z'),
+      });
+
+      const inspected = await h.controller.inspect({ path: zipPath });
+      if (!inspected.ok || !inspected.data) throw new Error('inspect failed');
+      const token = inspected.data.token;
+      const workDir = join(h.inspectRoot, token);
+
+      let releaseSwap!: () => void;
+      let swapStarted!: () => void;
+      const swapStartedPromise = new Promise<void>((resolve) => {
+        swapStarted = resolve;
+      });
+      let dbExistsBeforeFinish = false;
+
+      h.swapSpy.mockImplementationOnce(async (dbPath: string) => {
+        swapStarted();
+        await new Promise<void>((resolve) => {
+          releaseSwap = resolve;
+        });
+        dbExistsBeforeFinish = existsSync(dbPath);
+      });
+
+      const restorePromise = h.controller.restore(token);
+      await swapStartedPromise;
+
+      // Calling stop() and inspect() while restore is in flight must not delete its workDir
+      h.controller.stop();
+      const secondInspect = await h.controller.inspect({ path: zipPath });
+      expect(secondInspect.ok).toBe(true);
+      expect(existsSync(join(workDir, 'mutumcash.db'))).toBe(true);
+
+      releaseSwap();
+      const res = await restorePromise;
+      expect(res.ok).toBe(true);
+      expect(dbExistsBeforeFinish).toBe(true);
+      expect(existsSync(workDir)).toBe(false);
+    });
   });
 
   describe('config, auto-backup, and context', () => {
@@ -535,6 +583,50 @@ describe('BackupController', () => {
       expect(
         listBackups(h.defaultBackupDir, session.folder.folderId).length,
       ).toBe(1);
+    });
+
+    test('switching backupDir clears stale auto-backup error and runs a fresh check, and disabling autoBackup clears lastAuto', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const session = await makeSession({ onboard: true });
+      const h = await makeHarness(session);
+
+      const vanishingDir = join(h.root, 'vanishing');
+      mkdirSync(vanishingDir, { recursive: true });
+      expect(
+        h.controller.setConfig({ backupDir: vanishingDir, autoBackup: true })
+          .ok,
+      ).toBe(true);
+
+      // Delete the configured directory so the initial auto-backup fails
+      rmSync(vanishingDir, { recursive: true, force: true });
+      h.controller.start();
+
+      const failedStatus = h.controller.status();
+      expect(failedStatus.ok).toBe(true);
+      if (!failedStatus.ok) throw new Error('status failed');
+      expect(failedStatus.data.lastAuto?.ok).toBe(false);
+
+      // Switching to a valid directory clears the stale failure and runs a fresh check
+      const validDir = join(h.root, 'valid-backups');
+      mkdirSync(validDir, { recursive: true });
+      expect(
+        h.controller.setConfig({ backupDir: validDir, autoBackup: true }).ok,
+      ).toBe(true);
+
+      const recoveredStatus = h.controller.status();
+      expect(recoveredStatus.ok).toBe(true);
+      if (!recoveredStatus.ok) throw new Error('status failed');
+      expect(recoveredStatus.data.lastAuto?.ok).toBe(true);
+      expect(listBackups(validDir, session.folder.folderId).length).toBe(1);
+
+      // Disabling autoBackup clears lastAuto
+      expect(
+        h.controller.setConfig({ backupDir: validDir, autoBackup: false }).ok,
+      ).toBe(true);
+      expect(h.controller.status()).toEqual({
+        ok: true,
+        data: { lastAuto: null },
+      });
     });
 
     test('onSessionChange resets lastAuto before running checkNow on the new session', async () => {
@@ -641,6 +733,24 @@ describe('BackupController', () => {
 
       const badInspect = await handlers.get('backup:inspect')!({}, 123);
       expect(badInspect).toMatchObject({
+        ok: false,
+        error: { code: 'VALIDATION', key: 'validation.invalidInput' },
+      });
+
+      const badInspectPickFalse = await handlers.get('backup:inspect')!(
+        {},
+        { pick: false, path: '/a.zip' },
+      );
+      expect(badInspectPickFalse).toMatchObject({
+        ok: false,
+        error: { code: 'VALIDATION', key: 'validation.invalidInput' },
+      });
+
+      const badInspectBoth = await handlers.get('backup:inspect')!(
+        {},
+        { pick: true, path: '/a.zip' },
+      );
+      expect(badInspectBoth).toMatchObject({
         ok: false,
         error: { code: 'VALIDATION', key: 'validation.invalidInput' },
       });

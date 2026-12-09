@@ -55,7 +55,10 @@ function App(): React.JSX.Element {
     () =>
       new QueryClient({
         queryCache: new QueryCache({
-          onError: (e) => void toast.error(e.message),
+          onError: (e, query) => {
+            if (query.meta?.silentError) return;
+            void toast.error(e.message);
+          },
         }),
         defaultOptions: { queries: { staleTime: 30_000, retry: false } },
       }),

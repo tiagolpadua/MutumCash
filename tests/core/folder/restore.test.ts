@@ -160,7 +160,7 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.useRealTimers();
   await Promise.all(
-    sessions.splice(0).map((s) => s.close({ timeoutMs: 50 }).catch(() => {})),
+    sessions.splice(0).map((s) => s.close({ timeoutMs: 1000 }).catch(() => {})),
   );
   while (openDbs.length > 0) {
     const db = openDbs.pop()!;
@@ -170,7 +170,12 @@ afterEach(async () => {
       // ignore
     }
   }
-  await rm(root, { recursive: true, force: true });
+  await rm(root, {
+    recursive: true,
+    force: true,
+    maxRetries: 3,
+    retryDelay: 50,
+  });
 });
 
 describe('FolderSession.restore', () => {
