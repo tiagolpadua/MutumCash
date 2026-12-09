@@ -1,0 +1,346 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { ptBR } from 'date-fns/locale';
+import { CalendarIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+import { z } from 'zod';
+import { isValidISODate, todayISO } from '@shared/dates';
+import {
+  transactionCreateSchema,
+  type TransactionKind,
+  type TransactionRow,
+} from '@shared/schemas/transaction';
+import { MoneyInput } from '@renderer/components/MoneyInput';
+import { Button } from '@renderer/components/ui/button';
+import { Calendar } from '@renderer/components/ui/calendar';
+import { Checkbox } from '@renderer/components/ui/checkbox';
+import { Input } from '@renderer/components/ui/input';
+import { Label } from '@renderer/components/ui/label';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@renderer/components/ui/popover';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@renderer/components/ui/select';
+import { Textarea } from '@renderer/components/ui/textarea';
+import { useAccounts, useApiMutation, useCategories } from '@renderer/lib/api';
+import { formatDateBR } from '@renderer/lib/format';
+import { useUiStore } from '@renderer/stores/ui';
+
+// Observações em branco são tratadas no envio (o schema rejeita '').
+const formSchema = transactionCreateSchema.extend({
+  notes: z.string().max(1000, 'Máximo de 1000 caracteres').optional(),
+});
+type FormValues = z.input<typeof formSchema>;
+
+const NO_CATEGORY = 'none';
+
+function isoToDate(iso: string): Date | undefined {
+  if (!isValidISODate(iso)) return undefined;
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function dateToISO(date: Date): string {
+  return todayISO(date);
+}
+
+interface TransactionFormProps {
+  kind: TransactionKind;
+  transaction?: TransactionRow;
+  onDone: () => void;
+}
+
+export function TransactionForm({
+  kind,
+  transaction,
+  onDone,
+}: TransactionFormProps): React.JSX.Element {
+  const month = useUiStore((s) => s.month);
+  const accountFilter = useUiStore((s) => s.accountFilter);
+  const { data: accounts = [] } = useAccounts(false);
+  const { data: categories = [] } = useCategories(kind);
+
+  const today = todayISO();
+  const defaultDate = transaction
+    ? transaction.date
+    : today.startsWith(month)
+      ? today
+      : `${month}-01`;
+
+  const activeAccounts = accounts.filter((a) => !a.archived);
+  const defaultAccountId =
+    transaction?.accountId ??
+    (accountFilter !== null &&
+    activeAccounts.some((a) => a.id === accountFilter)
+      ? accountFilter
+      : activeAccounts[0]?.id);
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      kind,
+      description: transaction?.description ?? '',
+      amountCents: transaction?.amountCents ?? 0,
+      date: defaultDate,
+      paid: transaction ? transaction.paid : defaultDate <= today,
+      accountId: defaultAccountId,
+      categoryId: transaction?.categoryId ?? undefined,
+      notes: transaction?.notes ?? '',
+    },
+  });
+
+  // "Pago" acompanha a data até o usuário mexer nele.
+  const paidTouched = useRef(transaction !== undefined);
+  const date = watch('date');
+  useEffect(() => {
+    if (!paidTouched.current && isValidISODate(date)) {
+      setValue('paid', date <= todayISO());
+    }
+  }, [date, setValue]);
+
+  const [calendarOpen, setCalendarOpen] = useState(false);
+
+  const create = useApiMutation('transactions.create', {
+    onSuccess: () => {
+      toast.success('Lançamento criado');
+      onDone();
+    },
+  });
+  const update = useApiMutation('transactions.update', {
+    onSuccess: () => {
+      toast.success('Lançamento atualizado');
+      onDone();
+    },
+  });
+  const pending = create.isPending || update.isPending;
+
+  const onSubmit = handleSubmit((values) => {
+    const notes = values.notes?.trim() ? values.notes : undefined;
+    if (!transaction) {
+      create.mutate({ ...values, kind, notes });
+      return;
+    }
+    const changes: Record<string, unknown> = {};
+    if (values.description.trim() !== transaction.description) {
+      changes.description = values.description;
+    }
+    if (values.amountCents !== transaction.amountCents) {
+      changes.amountCents = values.amountCents;
+    }
+    if (values.date !== transaction.date) changes.date = values.date;
+    if (values.paid !== transaction.paid) changes.paid = values.paid;
+    if (values.accountId !== transaction.accountId) {
+      changes.accountId = values.accountId;
+    }
+    if ((values.categoryId ?? null) !== transaction.categoryId) {
+      changes.categoryId = values.categoryId ?? null;
+    }
+    if ((notes?.trim() ?? null) !== transaction.notes) {
+      changes.notes = notes ?? null;
+    }
+    if (Object.keys(changes).length === 0) {
+      onDone();
+      return;
+    }
+    update.mutate({ id: transaction.id, ...changes });
+  });
+
+  const showArchivedCurrent =
+    transaction?.accountId != null &&
+    transaction.accountArchived &&
+    !activeAccounts.some((a) => a.id === transaction.accountId);
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-4 px-4 pb-4" noValidate>
+      <div className="space-y-2">
+        <Label htmlFor="tx-description">Descrição</Label>
+        <Input
+          id="tx-description"
+          autoFocus
+          aria-invalid={!!errors.description}
+          {...register('description')}
+        />
+        {errors.description && (
+          <p className="text-sm text-destructive">
+            {errors.description.message}
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="tx-amount">Valor</Label>
+        <Controller
+          control={control}
+          name="amountCents"
+          render={({ field }) => (
+            <MoneyInput
+              id="tx-amount"
+              value={field.value}
+              onChange={field.onChange}
+            />
+          )}
+        />
+        {errors.amountCents && (
+          <p className="text-sm text-destructive">
+            {errors.amountCents.message}
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="tx-date">Data</Label>
+        <Controller
+          control={control}
+          name="date"
+          render={({ field }) => (
+            <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  id="tx-date"
+                  type="button"
+                  variant="outline"
+                  className="w-full justify-start font-normal"
+                >
+                  <CalendarIcon />
+                  {isValidISODate(field.value)
+                    ? formatDateBR(field.value)
+                    : 'Escolha a data'}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  locale={ptBR}
+                  selected={isoToDate(field.value)}
+                  defaultMonth={isoToDate(field.value)}
+                  onSelect={(d) => {
+                    if (d) {
+                      field.onChange(dateToISO(d));
+                      setCalendarOpen(false);
+                    }
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+          )}
+        />
+        {errors.date && (
+          <p className="text-sm text-destructive">{errors.date.message}</p>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="tx-account">Conta</Label>
+        <Controller
+          control={control}
+          name="accountId"
+          render={({ field }) => (
+            <Select
+              value={field.value ? String(field.value) : ''}
+              onValueChange={(v) => field.onChange(Number(v))}
+            >
+              <SelectTrigger id="tx-account" className="w-full">
+                <SelectValue placeholder="Escolha a conta" />
+              </SelectTrigger>
+              <SelectContent>
+                {showArchivedCurrent && transaction?.accountId != null && (
+                  <SelectItem value={String(transaction.accountId)}>
+                    {transaction.accountName} (arquivada)
+                  </SelectItem>
+                )}
+                {activeAccounts.map((a) => (
+                  <SelectItem key={a.id} value={String(a.id)}>
+                    {a.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+        {errors.accountId && (
+          <p className="text-sm text-destructive">Escolha a conta</p>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="tx-category">Categoria</Label>
+        <Controller
+          control={control}
+          name="categoryId"
+          render={({ field }) => (
+            <Select
+              value={field.value ? String(field.value) : NO_CATEGORY}
+              onValueChange={(v) =>
+                field.onChange(v === NO_CATEGORY ? undefined : Number(v))
+              }
+            >
+              <SelectTrigger id="tx-category" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_CATEGORY}>Sem categoria</SelectItem>
+                {categories.map((c) => (
+                  <SelectItem key={c.id} value={String(c.id)}>
+                    {c.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+      </div>
+
+      <div className="flex items-center gap-2">
+        <Controller
+          control={control}
+          name="paid"
+          render={({ field }) => (
+            <Checkbox
+              id="tx-paid"
+              checked={field.value}
+              onCheckedChange={(v) => {
+                paidTouched.current = true;
+                field.onChange(v === true);
+              }}
+            />
+          )}
+        />
+        <Label htmlFor="tx-paid">
+          {kind === 'income' ? 'Recebido' : 'Pago'}
+        </Label>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="tx-notes">Observações</Label>
+        <Textarea id="tx-notes" rows={3} {...register('notes')} />
+        {errors.notes && (
+          <p className="text-sm text-destructive">{errors.notes.message}</p>
+        )}
+      </div>
+
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" onClick={onDone}>
+          Cancelar
+        </Button>
+        <Button type="submit" disabled={pending}>
+          Salvar
+        </Button>
+      </div>
+    </form>
+  );
+}

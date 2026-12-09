@@ -52,6 +52,12 @@ export function MoneyInput({
         onKeyDown={(e) => {
           if (e.key === 'Backspace') {
             e.preventDefault();
+            if (
+              e.currentTarget.selectionStart !== e.currentTarget.selectionEnd
+            ) {
+              onChange(0);
+              return;
+            }
             const next = Math.trunc(Math.abs(value) / 10);
             onChange(negative && next !== 0 ? -next : next);
           }
