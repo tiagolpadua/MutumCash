@@ -42,8 +42,17 @@ SQLite keeps everything in a single file, supports transactions (important for t
 - **ORM: Drizzle ORM + drizzle-kit.** The schema is TypeScript, queries are typed and migrations are generated as SQL.
   - Migrations run at startup with `migrate(db, { migrationsFolder })`.
   - The migrations folder ships in the final package (via electron-builder `extraResources`).
-- **File:** `app.getPath('userData')/mutumcash.db`, with `PRAGMA journal_mode=WAL` and `PRAGMA foreign_keys=ON`.
-- **Backup and export (planned):** `db.backup()` from better-sqlite3.
+- **Data folder & local working copy:** users choose any directory as their data folder, which holds the published single-file snapshot (`mutumcash.db`, `journal_mode=DELETE`), manifest (`mutumcash.json`), lock (`mutumcash.lock.json`) and `backups/`. While open, the app runs against a local working copy at `app.getPath('userData')/folders/<folderId>/work.db` with `PRAGMA journal_mode=WAL` and `PRAGMA foreign_keys=ON`.
+- **Backup and export (planned):** `db.backup()` from better-sqlite3 (also used to snapshot `work.db` when publishing to the data folder).
+
+### Data folder: publish and reconcile
+
+SQLite WAL mode uses three files (`.db`, `-wal`, `-shm`) and expects local storage, so it must not run directly inside a cloud-synced folder. Separating the local WAL cache from published folder snapshots keeps the UI fast while ensuring the data folder only ever receives complete, atomic files.
+
+- **Opening & reconciliation (`src/core/folder/open.ts`):** `openFolder` validates `mutumcash.json`, checks `mutumcash.lock.json` (60 s heartbeat, 15 min stale threshold) and asks before opening if another machine has a fresh lock, verifies `mutumcash.db` SHA-256 against the manifest (aborting as "still syncing" on mismatch), and reconciles `work.db` using `state.json` (`baseRevision`, `baseSha256`). Newer folder revisions replace an unchanged local copy, unpushed local changes trigger an immediate publish, and any divergence or conflict prompts the user (`useFolder` / `keepMine` / `cancel`) and saves the losing database under `backups/`.
+- **Publishing (`src/core/folder/publish.ts`, `src/core/folder/session.ts`):** `FolderSession` triggers `publish` after a 5 s write debounce, on **Save to Folder Now** (`Cmd/Ctrl+S`), and on folder close or app quit. `publish` snapshots `work.db` with `db.backup()` (`journal_mode=DELETE`), skips if the SHA-256 matches `baseSha256`, detects conflicts if the folder's `mutumcash.json` moved past `baseRevision`, atomically replaces `mutumcash.db` and `mutumcash.json` (`revision + 1`), and updates `state.json`. Failed writes leave data safe in `work.db` and retry with exponential backoff.
+
+See [docs/superpowers/specs/2026-12-08-data-folder-design.md](superpowers/specs/2026-12-08-data-folder-design.md) for the full folder layout, reconciliation table and design rationale.
 
 ## 4. Process split
 
@@ -68,13 +77,13 @@ SQLite keeps everything in a single file, supports transactions (important for t
 └──────────────────────────────────────────┘
 ```
 
-- **`src/core/` is the core: Node only, and it never imports `electron`** (a test enforces this). It contains the database (`db/`), the `services/`, the `handlers`, `invoke` and `watch`. Main only injects the database and migrations paths and wires the core to IPC.
+- **`src/core/` is the core: Node only, and it never imports `electron`** (a test enforces this). It contains the database (`db/`), data folder lifecycle (`folder/`), `services/`, `handlers`, `invoke` and `watch`. Main injects paths, manages the active `FolderSession` via `FolderController` (`src/main/folder-controller.ts`) and native File menu (`src/main/menu.ts`), and wires the core to IPC (returning `NO_FOLDER` when no folder is open).
 - **The contract lives in `src/shared/api.ts`:** each operation has a name (`accounts.list`, `transactions.create`, `settings.get`...), a zod input schema, an **English description** and a `destructive` flag. Input and output types are derived from it (`OpInput`, `OpOutput`).
 - The contract is meant to be reused by other channels (MCP server, CLI): just call the core's `invoke(db, name, input)`. Descriptions double as tool documentation, and `destructive` marks operations that need confirmation.
 - `invoke` always returns a `Result` (`{ ok: true, data }` or `{ ok: false, error }`); nothing is thrown across IPC. See section 8 for the error shape.
-- **External-write detection:** `watch` polls `PRAGMA data_version` every second; the value only changes when **another connection** writes to the same file. Main then sends `data:changed` and the renderer invalidates the TanStack Query cache, so a write made by a CLI or MCP shows up without a restart.
+- **External-write detection:** `watch` polls `PRAGMA data_version` every second; the value only changes when **another connection** writes to the same file. Main then sends `data:changed` and notifies `FolderSession`, so the renderer invalidates the TanStack Query cache and a write made by a CLI or MCP shows up and gets published without a restart.
 - **The renderer never touches the database.** `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`. The preload is therefore **bundled into a single file** by electron-vite (`externalizeDeps: false`), since a sandboxed preload cannot `require` arbitrary modules.
-- The **preload** exposes only `invoke` and `onDataChanged`, typed from `src/shared/`.
+- The **preload** exposes `invoke` and `onDataChanged` (typed from `src/shared/`), plus GUI-only `folder` and `theme` bridges.
 
 ## 5. Data model
 
@@ -102,17 +111,21 @@ SQLite keeps everything in a single file, supports transactions (important for t
 ```
 src/
   shared/      api.ts (contract), errors.ts, money.ts, dates.ts, regions.ts,
-               i18n.ts, locales/ (en, pt-BR, es), schemas/ (zod)
+               folder.ts, theme.ts, i18n.ts, locales/ (en, pt-BR, es), schemas/ (zod)
   core/        plain Node, no electron
-    db/        schema.ts, client.ts (openDb + migrate), seed.ts (categories)
+    db/        schema.ts, client.ts (openDb + migrate), seed.ts (categories), legacy.ts
+    folder/    create.ts, open.ts, publish.ts, session.ts, manifest.ts,
+               recent.ts, machine.ts, state.ts, snapshot.ts, import-legacy.ts,
+               fsutil.ts, constants.ts, types.ts
     services/  accounts, categories, transactions, summary, settings
     handlers.ts, invoke.ts, watch.ts, i18n.ts
-  main/        index.ts, ipc.ts, paths.ts
+  main/        index.ts, ipc.ts, paths.ts, folder-controller.ts, menu.ts, i18n.ts, theme.ts
   preload/     index.ts, index.d.ts
   renderer/    index.html
-    src/       main.tsx, App.tsx, routes/ (welcome, settings, accounts,
-               transactions, overview), components/ (ui/ = shadcn), hooks/,
-               stores/, lib/ (api, format, i18n, settings)
+    src/       main.tsx, App.tsx, routes/ (start, welcome, settings, accounts,
+               transactions, overview), components/ (ui/ = shadcn, FolderGate,
+               FolderStatus, StartupGate, ThemeToggle, ...), hooks/,
+               stores/, lib/ (api, folder, format, i18n, settings)
 drizzle/       SQL migrations generated by drizzle-kit
 tests/         core/, main/, shared/, renderer/, helpers/ (Vitest)
 ```
@@ -138,4 +151,4 @@ To add a language, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Summary
 
-electron-vite + electron-builder as the base. In the renderer: React 19, shadcn/ui + Tailwind, TanStack Query/Table, React Router, react-hook-form + zod, and i18next. A Node core (`src/core/`) with services and **SQLite via better-sqlite3 + Drizzle** in `userData`, exposed through a single contract (`src/shared/api.ts`) that the renderer reaches over typed IPC through the preload, and that other channels (MCP, CLI) can reuse.
+electron-vite + electron-builder as the base. In the renderer: React 19, shadcn/ui + Tailwind, TanStack Query/Table, React Router, react-hook-form + zod, and i18next. A Node core (`src/core/`) with services, folder lifecycle and **SQLite via better-sqlite3 + Drizzle** stored in a user-chosen data folder (with a local WAL working copy in `userData`), exposed through a single contract (`src/shared/api.ts`) that the renderer reaches over typed IPC through the preload, and that other channels (MCP, CLI) can reuse.

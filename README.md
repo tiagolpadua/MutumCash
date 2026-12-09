@@ -2,7 +2,7 @@
 
 **English** | [Português](README.pt-BR.md) | [Español](README.es.md)
 
-A personal finance desktop app that runs **100% locally**, available in **English, Portuguese (Brazil) and Spanish**, with **any currency** (one per installation). Your data lives in a SQLite file on your computer: there is no account, no server and no cloud sync.
+A personal finance desktop app that runs **100% locally**, available in **English, Portuguese (Brazil) and Spanish**, with **any currency** (one per installation). Your data lives in a folder you choose on your computer (for example, a local or cloud-synced folder): there is no account, no server and no built-in cloud sync.
 
 ## Status
 
@@ -21,7 +21,9 @@ Credit cards, statements, installments, recurrence, transfers, budgets and tags 
 - **Overview:** the month's income, expenses and net result; current balance and projected end-of-month balance; balance per account; recent transactions.
 - **Accounts:** create, edit, archive and delete (only when they have no transactions). A negative initial balance is allowed.
 - **Transactions:** income and expenses per account, with category, date, notes and a paid flag. Filter by account and navigate by month.
-- **First run:** a Welcome screen asks for language, region and currency, then creates the default categories in that language.
+- **Data folder:** choose where your data lives. A start screen lets you create a new data folder, open an existing one, reopen recent folders, or move legacy data into a folder. A local working copy keeps the UI fast while consistent snapshots are published automatically to the folder (with lock and conflict protection when used across computers).
+- **File menu & sync status:** native **File** menu (`New Data Folder`, `Open Data Folder`, `Open Recent`, `Reveal in Finder/Explorer`, `Save to Folder Now`, `Close Folder`) and a sidebar status indicator showing when the folder was last saved.
+- **First run:** once a folder is opened for the first time, a Welcome screen asks for language, region and currency, then creates the default categories in that language.
 - **Settings:** change language, region and currency at any time.
 - The screen refreshes on its own when another process writes to the database.
 - Light/dark theme following the system. Interface in English, Portuguese (Brazil) or Spanish; amounts formatted for your region in the currency you chose.
@@ -46,16 +48,17 @@ renderer (React)  ──window.api──▶  preload  ──IPC──▶  main  
 - The renderer runs with `contextIsolation`, `sandbox` and without `nodeIntegration`, and only sees the operations in the contract.
 - Money is always an **integer number of minor units** (cents for most currencies); balances are always computed with `SUM` in SQL, never stored.
 
-Details and rationale in [ARCHITECTURE.md](ARCHITECTURE.md); how to contribute (including adding a language) in [CONTRIBUTING.md](CONTRIBUTING.md). Designs and plans for each stage in [`docs/superpowers/`](docs/superpowers/).
+Details and rationale in [ARCHITECTURE.md](docs/ARCHITECTURE.md); how to contribute (including adding a language) in [CONTRIBUTING.md](CONTRIBUTING.md). Designs and plans for each stage in [`docs/superpowers/`](docs/superpowers/).
 
 ## Structure
 
 ```
 src/
   shared/     contract (api.ts), zod schemas, money, dates, errors, i18n + locales/  (no Node, no Electron)
-  core/       db/ (schema, client, seed), services/, handlers.ts, invoke.ts, watch.ts
-  main/       window, paths and IPC registration
-  preload/    exposes window.api from the contract
+  core/       db/ (schema, client, seed, legacy), folder/ (open, publish, session, manifest, recent),
+              services/, handlers.ts, invoke.ts, watch.ts
+  main/       window, paths, menu, folder controller, theme and IPC registration
+  preload/    exposes window.api (invoke, onDataChanged, folder, theme)
   renderer/   React app: routes/, components/ (ui/ = shadcn), lib/, stores/, hooks/
 drizzle/      generated SQL migrations (versioned)
 tests/        shared/, core/, main/ (Vitest, Node) and renderer/ (Vitest, jsdom)
@@ -95,13 +98,14 @@ npm run dev
 
 ## Database
 
-- File: `mutumcash.db` in the app's data folder (`app.getPath('userData')`), for example `~/Library/Application Support/MutumCash/` on macOS, `%APPDATA%\MutumCash\` on Windows and `~/.config/MutumCash/` on Linux.
-- WAL mode, foreign keys enabled and `busy_timeout` to support more than one process.
-- The migrations in `drizzle/` are applied automatically when the app opens.
+- **Data folder (user-chosen):** stores the published single-file snapshot `mutumcash.db` (`journal_mode=DELETE`), `mutumcash.json` (manifest with revision and SHA-256), `mutumcash.lock.json` (active-machine heartbeat) and `backups/` (conflict copies).
+- **Local working copy:** while a folder is open, the app runs against `folders/<folderId>/work.db` inside Electron's `userData` directory (`~/Library/Application Support/MutumCash/` on macOS, `%APPDATA%\MutumCash\` on Windows, `~/.config/MutumCash/` on Linux) in WAL mode with foreign keys enabled and `busy_timeout`.
+- **Publishing:** consistent snapshots are published to the data folder after a 5 s debounce, on **Save to Folder Now** (`Cmd/Ctrl+S`), or when closing/quitting.
+- The migrations in `drizzle/` are applied automatically when a folder is opened.
 
 **To change the schema:** edit `src/core/db/schema.ts`, run `npm run db:generate` and commit the generated SQL in `drizzle/`. Do not edit migrations that have already been released.
 
-> Until stage 2, back up manually with the app **closed** by copying `mutumcash.db` together with the `-wal` and `-shm` files, if they exist.
+> Until stage 2, back up manually with the app **closed** by copying your data folder (which contains a self-contained `mutumcash.db` snapshot and `mutumcash.json`, with no `-wal` or `-shm` files).
 
 ## Tests
 
