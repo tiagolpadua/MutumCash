@@ -33,7 +33,7 @@ export function StartupGate({
   }, [data]);
 
   if (isPending) return <Splash />;
-  if (isError) {
+  if (isError && data === undefined) {
     return (
       <div
         role="alert"

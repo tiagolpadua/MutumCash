@@ -64,12 +64,15 @@ export function useMonthSummary(month: string, accountId?: number | null) {
 type ExtraOptions<K extends OpName> = Pick<
   UseMutationOptions<OpOutput<K>, Error, OpInput<K>>,
   'onSuccess' | 'onError'
->;
+> & {
+  /** Error keys handled by the caller's onError: no generic error toast. */
+  silentKeys?: readonly string[];
+};
 
 /** Mutação que invalida accounts/transactions/summary e mostra toast de erro. */
 export function useApiMutation<K extends OpName>(
   name: K,
-  options: ExtraOptions<K> = {},
+  { silentKeys, ...options }: ExtraOptions<K> = {},
 ) {
   const queryClient = useQueryClient();
   return useMutation<OpOutput<K>, Error, OpInput<K>>({
@@ -84,7 +87,9 @@ export function useApiMutation<K extends OpName>(
       await options.onSuccess?.(...args);
     },
     onError: (err, ...rest) => {
-      toast.error(err.message);
+      if (!(err instanceof AppError && silentKeys?.includes(err.key))) {
+        toast.error(err.message);
+      }
       return options.onError?.(err, ...rest);
     },
   });

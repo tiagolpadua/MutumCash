@@ -1,4 +1,10 @@
-import { LayoutDashboard, ArrowLeftRight, Wallet } from 'lucide-react';
+import {
+  LayoutDashboard,
+  ArrowLeftRight,
+  Settings,
+  Wallet,
+} from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router';
 import {
   Sidebar,
@@ -11,13 +17,15 @@ import {
   SidebarMenuItem,
 } from '@renderer/components/ui/sidebar';
 
-const items = [
-  { to: '/', label: 'Visão geral', icon: LayoutDashboard },
-  { to: '/accounts', label: 'Contas', icon: Wallet },
-  { to: '/transactions', label: 'Lançamentos', icon: ArrowLeftRight },
-];
-
 export function AppSidebar(): React.JSX.Element {
+  const { t } = useTranslation();
+  // Other labels are translated in Task 7.
+  const items = [
+    { to: '/', label: 'Visão geral', icon: LayoutDashboard },
+    { to: '/accounts', label: 'Contas', icon: Wallet },
+    { to: '/transactions', label: 'Lançamentos', icon: ArrowLeftRight },
+    { to: '/settings', label: t('settings.title'), icon: Settings },
+  ];
   return (
     <Sidebar>
       <SidebarHeader>

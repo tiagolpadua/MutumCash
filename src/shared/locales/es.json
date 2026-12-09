@@ -62,11 +62,22 @@
     "errorTitle": "No se pudieron cargar tus ajustes",
     "errorHint": "Algo salió mal al iniciar MutumCash."
   },
-  "welcome": {
+  "settings": {
+    "title": "Ajustes",
+    "language": "Idioma",
+    "country": "País",
+    "currency": "Moneda",
+    "example": "Ejemplo: {{amount}}",
+    "searchPlaceholder": "Buscar…",
+    "noResults": "No se encontraron resultados",
+    "save": "Guardar cambios",
+    "saved": "Ajustes guardados",
+    "relabelTitle": "¿Cambiar la moneda?",
+    "relabelBody": "Tus importes actuales no se convertirán. Solo se mostrarán en la nueva moneda: {{before}} pasa a ser {{after}}.",
+    "relabelConfirm": "Cambiar moneda"
+  },
+  "onboarding": {
     "tagline": "Tus finanzas, en tu computadora.",
     "continue": "Continuar"
-  },
-  "settings": {
-    "title": "Ajustes"
   }
 }

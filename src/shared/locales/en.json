@@ -62,11 +62,22 @@
     "errorTitle": "Could not load your settings",
     "errorHint": "Something went wrong while starting MutumCash."
   },
-  "welcome": {
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "country": "Country",
+    "currency": "Currency",
+    "example": "Example: {{amount}}",
+    "searchPlaceholder": "Search…",
+    "noResults": "No results found",
+    "save": "Save changes",
+    "saved": "Settings saved",
+    "relabelTitle": "Change the currency?",
+    "relabelBody": "Your existing amounts will not be converted. They will simply be shown in the new currency: {{before}} becomes {{after}}.",
+    "relabelConfirm": "Change currency"
+  },
+  "onboarding": {
     "tagline": "Your finances, on your computer.",
     "continue": "Continue"
-  },
-  "settings": {
-    "title": "Settings"
   }
 }

@@ -43,6 +43,8 @@ export default defineConfig({
         'src/renderer/src/lib/**',
         'src/renderer/src/components/Amount.tsx',
         'src/renderer/src/components/MoneyInput.tsx',
+        'src/renderer/src/components/SearchSelect.tsx',
+        'src/renderer/src/components/SettingsFields.tsx',
       ],
       // Bootstrap do Electron (janela, ciclo de vida, app.getPath): depende do
       // runtime do Electron e não é exercitado por testes unitários.

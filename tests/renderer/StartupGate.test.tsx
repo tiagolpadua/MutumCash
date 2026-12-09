@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useTranslation } from 'react-i18next';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { StartupGate } from '@renderer/components/StartupGate';
 import { setLanguage } from '@renderer/lib/i18n';
@@ -22,24 +23,49 @@ afterEach(() => {
   setLanguage('en');
 });
 
-function renderGate(): void {
+function Shell(): React.JSX.Element {
+  const { t } = useTranslation();
+  return <p>app shell: {t('settings.title')}</p>;
+}
+
+function renderGate(): QueryClient {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   render(
     <QueryClientProvider client={client}>
       <StartupGate>
-        <p>app shell</p>
+        <Shell />
       </StartupGate>
     </QueryClientProvider>,
   );
+  return client;
 }
 
 test('shows the app and applies the stored language', async () => {
   invoke.mockResolvedValue({ ok: true, data: BRL });
   renderGate();
   expect(screen.getByRole('status')).toBeInTheDocument();
-  expect(await screen.findByText('app shell')).toBeInTheDocument();
+  expect(
+    await screen.findByText('app shell: Configurações'),
+  ).toBeInTheDocument();
+});
+
+test('follows a language change in the settings query after mount', async () => {
+  invoke.mockResolvedValue({ ok: true, data: BRL });
+  const client = renderGate();
+  await screen.findByText('app shell: Configurações');
+  act(() => client.setQueryData(['settings'], { ...BRL, language: 'es' }));
+  expect(await screen.findByText('app shell: Ajustes')).toBeInTheDocument();
+});
+
+test('keeps the app mounted when a background refetch fails', async () => {
+  invoke.mockResolvedValue({ ok: true, data: BRL });
+  const client = renderGate();
+  await screen.findByText('app shell: Configurações');
+  invoke.mockRejectedValue(new Error('ipc down'));
+  await act(() => client.invalidateQueries({ queryKey: ['settings'] }));
+  expect(screen.getByText('app shell: Configurações')).toBeInTheDocument();
 });
 
 test('shows Welcome when there are no settings and initializes on Continue', async () => {
@@ -69,6 +95,6 @@ test('shows an English error screen with Retry', async () => {
   invoke.mockResolvedValue({ ok: true, data: BRL });
   await user.click(screen.getByRole('button', { name: 'Try again' }));
   await waitFor(() =>
-    expect(screen.getByText('app shell')).toBeInTheDocument(),
+    expect(screen.getByText(/app shell/)).toBeInTheDocument(),
   );
 });
