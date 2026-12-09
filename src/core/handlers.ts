@@ -8,6 +8,11 @@ import {
   updateAccount,
 } from './services/accounts';
 import { listCategories } from './services/categories';
+import {
+  getSettings,
+  initializeSettings,
+  updateSettings,
+} from './services/settings';
 import { monthSummary } from './services/summary';
 import {
   createTransaction,
@@ -34,4 +39,7 @@ export const handlers: Handlers = {
   'transactions.togglePaid': toggleTransactionPaid,
   'transactions.delete': deleteTransaction,
   'summary.month': monthSummary,
+  'settings.get': getSettings,
+  'settings.initialize': initializeSettings,
+  'settings.update': updateSettings,
 };

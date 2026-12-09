@@ -6,7 +6,8 @@ import { monthBounds } from '@shared/dates';
 import type { OpParsed } from '@shared/api';
 import type { Transaction, TransactionRow } from '@shared/schemas/transaction';
 import { getAccountOrThrow, nowIso } from './accounts';
-import { getCategoryOrThrow } from './categories';
+import { displayName, getCategoryOrThrow } from './categories';
+import { getSettings } from './settings';
 
 const txColumns = {
   id: transactions.id,
@@ -57,6 +58,7 @@ export function listTransactions(
   if (input.accountId !== undefined) {
     conditions.push(eq(transactions.accountId, input.accountId));
   }
+  const language = getSettings(db)?.language;
   return db
     .select({
       ...txColumns,
@@ -65,13 +67,24 @@ export function listTransactions(
         Boolean,
       ),
       categoryName: categories.name,
+      categorySeedKey: categories.seedKey,
     })
     .from(transactions)
     .leftJoin(accounts, eq(accounts.id, transactions.accountId))
     .leftJoin(categories, eq(categories.id, transactions.categoryId))
     .where(and(...conditions))
     .orderBy(desc(transactions.date), desc(transactions.id))
-    .all();
+    .all()
+    .map(({ categorySeedKey, ...row }) => {
+      if (row.categoryName !== null) {
+        row.categoryName = displayName(
+          language,
+          row.categoryName,
+          categorySeedKey,
+        );
+      }
+      return row;
+    });
 }
 
 export function createTransaction(

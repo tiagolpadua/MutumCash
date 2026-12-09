@@ -7,6 +7,11 @@ import {
 } from './schemas/account';
 import { idSchema, monthSchema } from './schemas/common';
 import {
+  settingsInitializeSchema,
+  settingsUpdateSchema,
+  type Settings,
+} from './schemas/settings';
+import {
   transactionCreateSchema,
   transactionKindSchema,
   transactionUpdateSchema,
@@ -122,6 +127,24 @@ export const api = {
         .optional()
         .describe('restricts the summary to one account'),
     }),
+    destructive: false,
+  }),
+  'settings.get': defineOp<Settings | null>()({
+    description:
+      'Returns the app settings (language, region, currency, minorDigits), or null when the app has not been initialized yet.',
+    input: z.object({}),
+    destructive: false,
+  }),
+  'settings.initialize': defineOp<Settings>()({
+    description:
+      'Initializes the settings (language, region, currency) and seeds the default categories in that language. Fails with CONFLICT if already initialized.',
+    input: settingsInitializeSchema,
+    destructive: false,
+  }),
+  'settings.update': defineOp<Settings>()({
+    description:
+      'Changes language, region and/or currency. Changing the currency when accounts exist requires confirmRelabel: true (amounts are NOT converted, only the currency label changes) and is refused when the number of minor digits differs.',
+    input: settingsUpdateSchema,
     destructive: false,
   }),
 } as const;

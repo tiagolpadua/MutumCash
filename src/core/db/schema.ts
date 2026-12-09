@@ -34,6 +34,9 @@ export const accounts = sqliteTable('accounts', {
 export const categories = sqliteTable('categories', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   name: text('name').notNull(),
+  // Stable key of a default category (shown translated in the UI language
+  // while non-null). Renaming a category must clear it so the user's name sticks.
+  seedKey: text('seed_key').unique(),
   kind: text('kind', { enum: ['income', 'expense'] }).notNull(),
   parentId: integer('parent_id').references(
     (): AnySQLiteColumn => categories.id,
@@ -41,6 +44,11 @@ export const categories = sqliteTable('categories', {
   color: text('color'),
   icon: text('icon'),
   ...timestamps,
+});
+
+export const settings = sqliteTable('settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
 });
 
 export const creditCards = sqliteTable('credit_cards', {

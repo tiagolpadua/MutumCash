@@ -16,8 +16,8 @@ const parse = (name: string, input: unknown) =>
   api[name as OpName].input.safeParse(input);
 
 describe('contrato de operações', () => {
-  test('12 operações, todas com descrição', () => {
-    expect(Object.keys(api)).toHaveLength(12);
+  test('15 operações, todas com descrição', () => {
+    expect(Object.keys(api)).toHaveLength(15);
     for (const op of Object.values(api))
       expect(op.description.trim().length).toBeGreaterThan(20);
   });

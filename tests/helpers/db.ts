@@ -1,8 +1,17 @@
 import { openDb, type Db } from '@core/db/client';
 import { transactions } from '@core/db/schema';
+import { initializeSettings } from '@core/services/settings';
 
-export function createTestDb(): Db {
+/** Empty, un-onboarded database (no settings, no categories). */
+export function createEmptyDb(): Db {
   return openDb(':memory:', 'drizzle');
+}
+
+/** Onboarded as pt-BR / BR / BRL with the 12 default categories. */
+export function createTestDb(): Db {
+  const db = createEmptyDb();
+  initializeSettings(db, { language: 'pt-BR', region: 'BR', currency: 'BRL' });
+  return db;
 }
 
 export function insertTx(

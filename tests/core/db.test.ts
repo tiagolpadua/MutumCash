@@ -46,7 +46,7 @@ describe('banco', () => {
 
   test('seed cria 9 despesas e 3 receitas e é idempotente', () => {
     const db = createTestDb();
-    seedCategories(db);
+    seedCategories(db, 'en');
     expect(countBy(db, 'expense')).toBe(9);
     expect(countBy(db, 'income')).toBe(3);
   });
