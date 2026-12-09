@@ -245,5 +245,32 @@
       "conflictCopies": "Se encontraron copias en conflicto creadas por tu aplicación de sincronización",
       "reveal": "Mostrar en la carpeta"
     }
+  },
+  "backup": {
+    "title": "Copia de seguridad",
+    "automatic": "Copias automáticas",
+    "autoSummary": "Última: {{last}} · {{count}} guardadas",
+    "autoNone": "Aún no hay copias automáticas",
+    "autoFailed": "Error en la copia de seguridad automática",
+    "folderLabel": "Carpeta de copias de seguridad",
+    "changeFolder": "Cambiar…",
+    "useDefault": "Usar predeterminada",
+    "dirWarning": "{{message}}. No se están guardando copias automáticas.",
+    "backupNow": "Hacer copia ahora…",
+    "restoreFromFile": "Restaurar…",
+    "restore": "Restaurar",
+    "recentTitle": "Copias de seguridad recientes",
+    "recentOf": "Copias de seguridad recientes de \"{{folder}}\"",
+    "empty": "Aún no hay copias de seguridad",
+    "saved": "Copia de seguridad guardada en {{path}}",
+    "restored": "Copia de seguridad del {{date}} restaurada",
+    "restoreTitle": "¿Restaurar copia de seguridad?",
+    "restoreConfirm": "¿Reemplazar todos los datos de {{folder}} con la copia de seguridad del {{date}} ({{accounts}} cuentas, {{transactions}} movimientos)? Tus datos actuales se guardarán primero como copia de seguridad preventiva. Los datos restaurados se guardarán en la carpeta de datos y llegarán a tus otras computadoras.",
+    "otherFolderWarning": "Esta copia de seguridad proviene de otra carpeta de datos (\"{{name}}\").",
+    "kind": {
+      "auto": "Automática",
+      "manual": "Manual",
+      "pre-restore": "Antes de restaurar"
+    }
   }
 }

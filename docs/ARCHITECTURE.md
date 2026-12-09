@@ -43,7 +43,7 @@ SQLite keeps everything in a single file, supports transactions (important for t
   - Migrations run at startup with `migrate(db, { migrationsFolder })`.
   - The migrations folder ships in the final package (via electron-builder `extraResources`).
 - **Data folder & local working copy:** users choose any directory as their data folder, which holds the published single-file snapshot (`mutumcash.db`, `journal_mode=DELETE`), manifest (`mutumcash.json`), lock (`mutumcash.lock.json`) and `backups/`. While open, the app runs against a local working copy at `app.getPath('userData')/folders/<folderId>/work.db` with `PRAGMA journal_mode=WAL` and `PRAGMA foreign_keys=ON`.
-- **Backup and export (planned):** `db.backup()` from better-sqlite3 (also used to snapshot `work.db` when publishing to the data folder).
+- **Backup and restore:** consistent `.zip` backups (`manifest.json` + `VACUUM INTO` copy of `mutumcash.db`) with automatic daily rotation and in-session restore (see below).
 
 ### Data folder: publish and reconcile
 
@@ -53,6 +53,15 @@ SQLite WAL mode uses three files (`.db`, `-wal`, `-shm`) and expects local stora
 - **Publishing (`src/core/folder/publish.ts`, `src/core/folder/session.ts`):** `FolderSession` triggers `publish` after a 5 s write debounce, on **Save to Folder Now** (`Cmd/Ctrl+S`), and on folder close or app quit. `publish` snapshots `work.db` with `db.backup()` (`journal_mode=DELETE`), skips if the SHA-256 matches `baseSha256`, detects conflicts if the folder's `mutumcash.json` moved past `baseRevision`, atomically replaces `mutumcash.db` and `mutumcash.json` (`revision + 1`), and updates `state.json`. Failed writes leave data safe in `work.db` and retry with exponential backoff.
 
 See [docs/superpowers/specs/archived/2026-12-08-data-folder-design.md](superpowers/specs/archived/2026-12-08-data-folder-design.md) for the full folder layout, reconciliation table and design rationale.
+
+### Backup and restore
+
+Backups are stored separately from the synced data folder so that a deleted or corrupted folder cannot take its backups with it.
+
+- **Zip format (`src/core/backup/`):** each backup is a `.zip` (built with `fflate`) containing exactly two entries: `manifest.json` (`format: 'mutumcash-backup'`, `formatVersion: 1`, `appVersion`, `schemaVersion`, `createdAt`, `kind`, `folderId`, `folderName`) and `mutumcash.db` (created synchronously via `VACUUM INTO ?`). Any extra or oversized entry is refused on inspection; backups from a newer `formatVersion` or `schemaVersion` are rejected, while older schemas are migrated during restore.
+- **Per-install backup directory (`<backupDir>/<folderId>/`):** defaults to `userData/backups` and can be changed in Settings (stored per machine in `userData/backup-config.json`, never in the database). Automatic daily backups (`mutumcash-auto-*.zip`) run at startup and hourly for the open folder, keeping the newest 10 per folder while leaving manual (`mutumcash-backup-*.zip`) and safety (`mutumcash-pre-restore-*.zip`) backups untouched.
+- **In-session restore and publish (`FolderSession.restore`, `src/main/backup.ts`):** restoring inspects and validates the zip into a temporary directory, asks the user to confirm with account/transaction counts (warning if the backup came from another folder), writes a `pre-restore` safety backup first, runs migrations on the incoming copy before touching `work.db`, swaps `work.db` in place inside the open `FolderSession` with rollback on error (and crash recovery in `openFolder`), notifies the renderer, and publishes the restored database as `revision + 1` to the data folder.
+- **AI boundary:** `backup.create` and `backup.list` are contract operations in `src/shared/api.ts` (using a `HandlerContext` injected by main/CLI/MCP). Restore, Save As, and backup configuration (`backupDir`, `autoBackup`) live exclusively on main-only IPC channels (`window.api.backup.*`) and are never exposed in the contract, so AI tools cannot restore data or disable/redirect automatic backups.
 
 ## 4. Process split
 
@@ -83,7 +92,7 @@ See [docs/superpowers/specs/archived/2026-12-08-data-folder-design.md](superpowe
 - `invoke` always returns a `Result` (`{ ok: true, data }` or `{ ok: false, error }`); nothing is thrown across IPC. See section 8 for the error shape.
 - **External-write detection:** `watch` polls `PRAGMA data_version` every second; the value only changes when **another connection** writes to the same file. Main then sends `data:changed` and notifies `FolderSession`, so the renderer invalidates the TanStack Query cache and a write made by a CLI or MCP shows up and gets published without a restart.
 - **The renderer never touches the database.** `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`. The preload is therefore **bundled into a single file** by electron-vite (`externalizeDeps: false`), since a sandboxed preload cannot `require` arbitrary modules.
-- The **preload** exposes `invoke` and `onDataChanged` (typed from `src/shared/`), plus GUI-only `folder` and `theme` bridges.
+- The **preload** exposes `invoke` and `onDataChanged` (typed from `src/shared/`), plus GUI-only `folder`, `backup` and `theme` bridges.
 
 ## 5. Data model
 
@@ -114,18 +123,19 @@ src/
                folder.ts, theme.ts, i18n.ts, locales/ (en, pt-BR, es), schemas/ (zod)
   core/        plain Node, no electron
     db/        schema.ts, client.ts (openDb + migrate), seed.ts (categories), legacy.ts
+    backup/    create.ts, inspect.ts, list.ts, rotate.ts, auto.ts, config.ts, folder.ts, names.ts
     folder/    create.ts, open.ts, publish.ts, session.ts, manifest.ts,
                recent.ts, machine.ts, state.ts, snapshot.ts, import-legacy.ts,
                fsutil.ts, constants.ts, types.ts
-    services/  accounts, categories, transactions, summary, settings
-    handlers.ts, invoke.ts, watch.ts, i18n.ts
-  main/        index.ts, ipc.ts, paths.ts, folder-controller.ts, menu.ts, i18n.ts, theme.ts
+    services/  accounts, categories, transactions, summary, settings, backup
+    context.ts, handlers.ts, invoke.ts, watch.ts, i18n.ts
+  main/        index.ts, ipc.ts, paths.ts, folder-controller.ts, backup.ts, menu.ts, i18n.ts, theme.ts
   preload/     index.ts, index.d.ts
   renderer/    index.html
     src/       main.tsx, App.tsx, routes/ (start, welcome, settings, accounts,
-               transactions, overview), components/ (ui/ = shadcn, FolderGate,
-               FolderStatus, StartupGate, ThemeToggle, ...), hooks/,
-               stores/, lib/ (api, folder, format, i18n, settings)
+               transactions, overview), components/ (ui/ = shadcn, BackupSection,
+               BackupNotices, FolderGate, FolderStatus, StartupGate, ThemeToggle, ...),
+               hooks/, stores/, lib/ (api, backup, folder, format, i18n, settings)
 drizzle/       SQL migrations generated by drizzle-kit
 tests/         core/, main/, shared/, renderer/, helpers/ (Vitest)
 ```

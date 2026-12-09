@@ -18,6 +18,39 @@ export function formatMonthLabel(month: string, locale: string): string {
   }).format(monthToLocalDate(month));
 }
 
+/** ISO timestamp → locale medium date + short time. Falls back to raw string on invalid input. */
+export function formatDateTime(isoTimestamp: string, locale: string): string {
+  const date = new Date(isoTimestamp);
+  if (Number.isNaN(date.getTime())) return isoTimestamp;
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date);
+}
+
+/** Formats a byte count using Intl unit formatting (B / KB / MB / GB). */
+export function formatBytes(bytes: number, locale: string): string {
+  const units: Array<{ threshold: number; unit: string; divisor: number }> = [
+    { threshold: 1024, unit: 'byte', divisor: 1 },
+    { threshold: 1024 * 1024, unit: 'kilobyte', divisor: 1024 },
+    { threshold: 1024 * 1024 * 1024, unit: 'megabyte', divisor: 1024 * 1024 },
+  ];
+  for (const { threshold, unit, divisor } of units) {
+    if (bytes < threshold) {
+      return new Intl.NumberFormat(locale, {
+        style: 'unit',
+        unit,
+        maximumFractionDigits: divisor === 1 ? 0 : 1,
+      }).format(bytes / divisor);
+    }
+  }
+  return new Intl.NumberFormat(locale, {
+    style: 'unit',
+    unit: 'gigabyte',
+    maximumFractionDigits: 1,
+  }).format(bytes / (1024 * 1024 * 1024));
+}
+
 const DATE_FNS_LOCALES: Record<Language, Locale> = {
   en: enUS,
   'pt-BR': ptBR,

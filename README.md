@@ -6,17 +6,17 @@ A personal finance desktop app that runs **100% locally**, available in **Englis
 
 ## Status
 
-**Stage 1 of 3 complete:** foundation + accounts and transactions.
+**Stage 2 of 3 complete:** foundation, accounts and transactions, plus backup and restore.
 
 | Stage | Scope                                                                             | Status  |
 | ----- | --------------------------------------------------------------------------------- | ------- |
 | 1     | Foundation, accounts, transactions (income/expense), balances and monthly summary | ✅ Done |
-| 2     | Backup and restore (`.zip` with a consistent copy of the database)                | Planned |
+| 2     | Backup and restore (`.zip` with a consistent copy of the database)                | ✅ Done |
 | 3     | Operating the app through AI: MCP server (stdio and local HTTP) and CLI           | Planned |
 
 Credit cards, statements, installments, recurrence, transfers, budgets and tags already have tables in the schema, but no screens or rules yet.
 
-## Features (stage 1)
+## Features (stages 1–2)
 
 - **Overview:** the month's income, expenses and net result; current balance and projected end-of-month balance; balance per account; recent transactions.
 - **Accounts:** create, edit, archive and delete (only when they have no transactions). A negative initial balance is allowed.
@@ -24,7 +24,8 @@ Credit cards, statements, installments, recurrence, transfers, budgets and tags 
 - **Data folder:** choose where your data lives. A start screen lets you create a new data folder, open an existing one, reopen recent folders, or move legacy data into a folder. A local working copy keeps the UI fast while consistent snapshots are published automatically to the folder (with lock and conflict protection when used across computers).
 - **File menu & sync status:** native **File** menu (`New Data Folder`, `Open Data Folder`, `Open Recent`, `Reveal in Finder/Explorer`, `Save to Folder Now`, `Close Folder`) and a sidebar status indicator showing when the folder was last saved.
 - **First run:** once a folder is opened for the first time, a Welcome screen asks for language, region and currency, then creates the default categories in that language.
-- **Settings:** change language, region and currency at any time.
+- **Settings:** change language, region and currency at any time, and manage backups.
+- **Backup & restore:** manual `.zip` backups (**Back up now…**), automatic daily backups per data folder (keeping the newest 10 in a configurable local or external backup folder), and in-session restore with validation, confirmation counts, automatic pre-restore safety backup, and immediate publish to the data folder.
 - The screen refreshes on its own when another process writes to the database.
 - Light/dark theme following the system. Interface in English, Portuguese (Brazil) or Spanish; amounts formatted for your region in the currency you chose.
 
@@ -105,7 +106,7 @@ npm run dev
 
 **To change the schema:** edit `src/core/db/schema.ts`, run `npm run db:generate` and commit the generated SQL in `drizzle/`. Do not edit migrations that have already been released.
 
-> Until stage 2, back up manually with the app **closed** by copying your data folder (which contains a self-contained `mutumcash.db` snapshot and `mutumcash.json`, with no `-wal` or `-shm` files).
+- **Backups:** stored per data folder under `<backupDir>/<folderId>/` (defaulting to `userData/backups`), separate from the synced data folder. Manage automatic backups, export manual `.zip` backups, or restore directly in **Settings → Backup**.
 
 ## Tests
 

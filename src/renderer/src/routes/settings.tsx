@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { formattingLocale } from '@shared/i18n';
 import { formatMoney } from '@shared/money';
 import { AppError } from '@shared/errors';
+import { BackupSection } from '@renderer/components/BackupSection';
 import { ConfirmDialog } from '@renderer/components/ConfirmDialog';
 import {
   SettingsFields,
@@ -62,6 +63,7 @@ export function SettingsRoute(): React.JSX.Element {
       >
         {t('settings.save')}
       </Button>
+      <BackupSection />
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}

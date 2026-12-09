@@ -6,23 +6,24 @@ App desktop de finanças pessoais que roda **100% local**, disponível em **ingl
 
 ## Status
 
-**Etapa 1 de 3 concluída:** base + contas e lançamentos.
+**Etapa 2 de 3 concluída:** base, contas e lançamentos, além de backup e restauração.
 
 | Etapa | Escopo                                                              | Status    |
 | ----- | ------------------------------------------------------------------- | --------- |
 | 1     | Base, contas, lançamentos (receita/despesa), saldos e resumo mensal | Concluída |
-| 2     | Backup e restauração (`.zip` com cópia consistente do banco)        | Planejada |
+| 2     | Backup e restauração (`.zip` com cópia consistente do banco)        | Concluída |
 | 3     | Operar o app por IA: servidor MCP (stdio e HTTP local) e CLI        | Planejada |
 
 Cartões de crédito, faturas, parcelamentos, recorrência, transferências, orçamentos e tags já têm tabelas no schema, mas ainda não têm telas nem regras.
 
-## Funcionalidades (etapa 1)
+## Funcionalidades (etapas 1–2)
 
 - **Visão geral:** receitas, despesas e resultado do mês; saldo atual e projetado para o fim do mês; saldo por conta; lançamentos recentes.
 - **Contas:** criar, editar, arquivar e excluir (só sem lançamentos). Saldo inicial negativo é permitido.
 - **Lançamentos:** receitas e despesas por conta, com categoria, data, observações e flag de pago. Filtro por conta e navegação por mês.
 - **Primeira execução:** uma tela de boas-vindas pede idioma, região e moeda, e cria as categorias padrão nesse idioma.
-- **Configurações:** altere idioma, região e moeda quando quiser.
+- **Configurações:** altere idioma, região e moeda quando quiser, e gerencie backups.
+- **Backup e restauração:** backups manuais em `.zip`, backups automáticos diários por pasta de dados (mantendo os 10 mais recentes em uma pasta configurável) e restauração sem reiniciar, com validação e backup de segurança automático.
 - A tela se atualiza sozinha quando outro processo grava no banco.
 - Tema claro/escuro seguindo o sistema.
 

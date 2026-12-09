@@ -27,7 +27,39 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = (): void => {};
   Object.defineProperty(window, 'api', {
     configurable: true,
-    value: { invoke, onDataChanged: vi.fn<() => void>() },
+    value: {
+      invoke,
+      onDataChanged: vi.fn<() => () => void>(() => () => {}),
+      folder: {
+        state: vi.fn<() => Promise<unknown>>(() =>
+          Promise.resolve({
+            kind: 'open',
+            name: 'Finances',
+            path: '/tmp/finances',
+            status: { state: 'saved', at: '2026-12-08T12:00:00.000Z' },
+            conflictCopies: [],
+          }),
+        ),
+        onChanged: vi.fn<() => () => void>(() => () => {}),
+      },
+      backup: {
+        status: vi.fn<() => Promise<unknown>>(() =>
+          Promise.resolve({ ok: true, data: { lastAuto: null } }),
+        ),
+        getConfig: vi.fn<() => Promise<unknown>>(() =>
+          Promise.resolve({
+            ok: true,
+            data: { backupDir: null, autoBackup: true },
+          }),
+        ),
+        setConfig: vi.fn<() => Promise<unknown>>(),
+        pickFolder: vi.fn<() => Promise<unknown>>(),
+        saveAs: vi.fn<() => Promise<unknown>>(),
+        inspect: vi.fn<() => Promise<unknown>>(),
+        restore: vi.fn<() => Promise<unknown>>(),
+        onChanged: vi.fn<() => () => void>(() => () => {}),
+      },
+    },
   });
 });
 

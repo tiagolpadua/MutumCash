@@ -42,6 +42,8 @@ export default defineConfig({
         'src/main/**',
         'src/renderer/src/lib/**',
         'src/renderer/src/components/Amount.tsx',
+        'src/renderer/src/components/BackupNotices.tsx',
+        'src/renderer/src/components/BackupSection.tsx',
         'src/renderer/src/components/FolderGate.tsx',
         'src/renderer/src/components/FolderStatus.tsx',
         'src/renderer/src/components/MoneyInput.tsx',

@@ -6,23 +6,24 @@ App de escritorio de finanzas personales que funciona **100% en local**, disponi
 
 ## Estado
 
-**Etapa 1 de 3 completada:** base + cuentas y movimientos.
+**Etapa 2 de 3 completada:** base, cuentas y movimientos, además de copia de seguridad y restauración.
 
 | Etapa | Alcance                                                                         | Estado     |
 | ----- | ------------------------------------------------------------------------------- | ---------- |
 | 1     | Base, cuentas, movimientos (ingreso/gasto), saldos y resumen mensual            | Completada |
-| 2     | Copia de seguridad y restauración (`.zip` con una copia consistente de la base) | Planeada   |
+| 2     | Copia de seguridad y restauración (`.zip` con una copia consistente de la base) | Completada |
 | 3     | Operar la app con IA: servidor MCP (stdio y HTTP local) y CLI                   | Planeada   |
 
 Las tarjetas de crédito, facturas, cuotas, recurrencia, transferencias, presupuestos y etiquetas ya tienen tablas en el esquema, pero todavía no tienen pantallas ni reglas.
 
-## Funcionalidades (etapa 1)
+## Funcionalidades (etapas 1–2)
 
 - **Resumen:** ingresos, gastos y resultado del mes; saldo actual y proyectado a fin de mes; saldo por cuenta; movimientos recientes.
 - **Cuentas:** crear, editar, archivar y eliminar (solo sin movimientos). Se permite un saldo inicial negativo.
 - **Movimientos:** ingresos y gastos por cuenta, con categoría, fecha, notas y marca de pagado. Filtro por cuenta y navegación por mes.
 - **Primera ejecución:** una pantalla de bienvenida pide idioma, región y moneda, y crea las categorías predeterminadas en ese idioma.
-- **Ajustes:** cambia idioma, región y moneda cuando quieras.
+- **Ajustes:** cambia idioma, región y moneda cuando quieras, y gestiona las copias de seguridad.
+- **Copia de seguridad y restauración:** copias manuales en `.zip`, copias automáticas diarias por carpeta de datos (conservando las 10 más recientes en una carpeta configurable) y restauración sin reiniciar, con validación y copia de seguridad preventiva automática.
 - La pantalla se actualiza sola cuando otro proceso escribe en la base.
 - Tema claro/oscuro según el sistema.
 

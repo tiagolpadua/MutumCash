@@ -245,5 +245,32 @@
       "conflictCopies": "Found conflict copies created by your sync app",
       "reveal": "Show in folder"
     }
+  },
+  "backup": {
+    "title": "Backup",
+    "automatic": "Automatic backups",
+    "autoSummary": "Last: {{last}} · {{count}} kept",
+    "autoNone": "No automatic backups yet",
+    "autoFailed": "Automatic backup failed",
+    "folderLabel": "Backup folder",
+    "changeFolder": "Change…",
+    "useDefault": "Use default",
+    "dirWarning": "{{message}}. Automatic backups are not being saved.",
+    "backupNow": "Back up now…",
+    "restoreFromFile": "Restore…",
+    "restore": "Restore",
+    "recentTitle": "Recent backups",
+    "recentOf": "Recent backups of \"{{folder}}\"",
+    "empty": "No backups yet",
+    "saved": "Backup saved to {{path}}",
+    "restored": "Backup from {{date}} restored",
+    "restoreTitle": "Restore backup?",
+    "restoreConfirm": "Replace all data in {{folder}} with the backup from {{date}} ({{accounts}} accounts, {{transactions}} transactions)? Your current data will be saved first as a safety backup. The restored data will be saved to the data folder and reach your other computers.",
+    "otherFolderWarning": "This backup came from another data folder (\"{{name}}\").",
+    "kind": {
+      "auto": "Automatic",
+      "manual": "Manual",
+      "pre-restore": "Before restore"
+    }
   }
 }

@@ -245,5 +245,32 @@
       "conflictCopies": "Foram encontradas cópias em conflito criadas pelo seu aplicativo de sincronização",
       "reveal": "Mostrar na pasta"
     }
+  },
+  "backup": {
+    "title": "Backup",
+    "automatic": "Backups automáticos",
+    "autoSummary": "Último: {{last}} · {{count}} mantidos",
+    "autoNone": "Nenhum backup automático ainda",
+    "autoFailed": "Falha no backup automático",
+    "folderLabel": "Pasta de backups",
+    "changeFolder": "Alterar…",
+    "useDefault": "Usar padrão",
+    "dirWarning": "{{message}}. Os backups automáticos não estão sendo salvos.",
+    "backupNow": "Fazer backup agora…",
+    "restoreFromFile": "Restaurar…",
+    "restore": "Restaurar",
+    "recentTitle": "Backups recentes",
+    "recentOf": "Backups recentes de \"{{folder}}\"",
+    "empty": "Nenhum backup ainda",
+    "saved": "Backup salvo em {{path}}",
+    "restored": "Backup de {{date}} restaurado",
+    "restoreTitle": "Restaurar backup?",
+    "restoreConfirm": "Substituir todos os dados em {{folder}} pelo backup de {{date}} ({{accounts}} contas, {{transactions}} lançamentos)? Seus dados atuais serão salvos primeiro como backup de segurança. Os dados restaurados serão salvos na pasta de dados e sincronizados com seus outros computadores.",
+    "otherFolderWarning": "Este backup veio de outra pasta de dados (\"{{name}}\").",
+    "kind": {
+      "auto": "Automático",
+      "manual": "Manual",
+      "pre-restore": "Antes da restauração"
+    }
   }
 }

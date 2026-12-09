@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { AppSidebar } from '@renderer/components/AppSidebar';
+import { BackupNotices } from '@renderer/components/BackupNotices';
 import { FolderGate } from '@renderer/components/FolderGate';
 import { MonthPicker } from '@renderer/components/MonthPicker';
 import { StartupGate } from '@renderer/components/StartupGate';
@@ -70,6 +71,7 @@ function App(): React.JSX.Element {
             </StartupGate>
           </FolderGate>
         </HashRouter>
+        <BackupNotices />
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
