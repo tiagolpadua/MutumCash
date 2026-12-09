@@ -29,7 +29,9 @@
     "currencyRelabelNeedsConfirmation": "Alterar a moeda apenas renomeia os valores existentes, sem convertê-los. Confirme para continuar.",
     "settingsAlreadyInitialized": "As configurações já foram inicializadas",
     "settingsNotInitialized": "As configurações ainda não foram inicializadas",
-    "noFolder": "Nenhuma pasta de dados aberta"
+    "noFolder": "Nenhuma pasta de dados aberta",
+    "backupDirMissing": "A pasta de backups {{dir}} não está disponível",
+    "backupDirInvalid": "{{dir}} não é uma pasta em que o MutumCash possa gravar"
   },
   "validation": {
     "invalidId": "Identificador inválido",

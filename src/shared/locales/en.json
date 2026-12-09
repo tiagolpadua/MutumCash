@@ -29,7 +29,9 @@
     "currencyRelabelNeedsConfirmation": "Changing the currency only relabels existing amounts without converting them. Confirm to continue.",
     "settingsAlreadyInitialized": "Settings have already been initialized",
     "settingsNotInitialized": "Settings have not been initialized yet",
-    "noFolder": "No data folder is open"
+    "noFolder": "No data folder is open",
+    "backupDirMissing": "The backup folder {{dir}} is not available",
+    "backupDirInvalid": "{{dir}} is not a folder MutumCash can write to"
   },
   "validation": {
     "invalidId": "Invalid identifier",
