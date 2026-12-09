@@ -1,4 +1,5 @@
 import type { OpName, OpOutput, OpParsed } from '@shared/api';
+import type { HandlerContext } from './context';
 import type { Db } from './db/client';
 import {
   createAccount,
@@ -7,6 +8,7 @@ import {
   setAccountArchived,
   updateAccount,
 } from './services/accounts';
+import { createBackupOp, listBackupsOp } from './services/backup';
 import { listCategories } from './services/categories';
 import {
   getSettings,
@@ -23,7 +25,11 @@ import {
 } from './services/transactions';
 
 export type Handlers = {
-  [K in OpName]: (db: Db, input: OpParsed<K>) => OpOutput<K>;
+  [K in OpName]: (
+    db: Db,
+    input: OpParsed<K>,
+    ctx: HandlerContext | undefined,
+  ) => OpOutput<K>;
 };
 
 export const handlers: Handlers = {
@@ -42,4 +48,6 @@ export const handlers: Handlers = {
   'settings.get': getSettings,
   'settings.initialize': initializeSettings,
   'settings.update': updateSettings,
+  'backup.create': createBackupOp,
+  'backup.list': listBackupsOp,
 };

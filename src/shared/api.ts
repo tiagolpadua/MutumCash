@@ -5,6 +5,7 @@ import {
   type Account,
   type AccountWithBalance,
 } from './schemas/account';
+import type { BackupList, BackupResult } from './schemas/backup';
 import { idSchema, monthSchema } from './schemas/common';
 import {
   settingsInitializeSchema,
@@ -145,6 +146,18 @@ export const api = {
     description:
       'Changes language, region and/or currency. Changing the currency when accounts exist requires confirmRelabel: true (amounts are NOT converted, only the currency label changes) and is refused when the number of minor digits differs.',
     input: settingsUpdateSchema,
+    destructive: false,
+  }),
+  'backup.create': defineOp<BackupResult>()({
+    description:
+      "Saves a backup of all data in the open data folder as a .zip in the user's backup folder and returns its path. Does not change any data. Restoring is only possible from the app.",
+    input: z.object({}),
+    destructive: false,
+  }),
+  'backup.list': defineOp<BackupList>()({
+    description:
+      "Lists the backups of the open data folder in the user's backup folder, newest first, with kind (manual, auto, pre-restore), creation time and size.",
+    input: z.object({}),
     destructive: false,
   }),
 } as const;

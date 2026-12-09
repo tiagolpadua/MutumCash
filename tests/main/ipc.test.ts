@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import type { HandlerContext } from '@core/context';
 import { createFolder } from '@core/folder/create';
 import { FolderSession } from '@core/folder/session';
 import type { FolderDeps } from '@core/folder/types';
@@ -48,11 +49,15 @@ async function makeSession(): Promise<FolderSession> {
   return session;
 }
 
-function setupHandlers(getSession: () => FolderSession | null) {
+function setupHandlers(
+  getSession: () => FolderSession | null,
+  getContext?: (session: FolderSession) => HandlerContext,
+) {
   const handlers = new Map<string, (...args: unknown[]) => unknown>();
   registerIpc(
     { handle: (ch, fn) => void handlers.set(ch, fn as never) },
     getSession,
+    getContext,
   );
   return handlers;
 }
@@ -109,5 +114,44 @@ describe('registerIpc', () => {
 
     expect(res).toMatchObject({ ok: false });
     expect(markSpy).not.toHaveBeenCalled();
+  });
+
+  test('calls getContext per request with the active session and skips it when no session is open', async () => {
+    const session = await makeSession();
+    const backupDir = await mkdtemp(join(tmpdir(), 'mutum-ipc-backup-'));
+    tempDirs.push(backupDir);
+
+    const getContext = vi.fn<(active: FolderSession) => HandlerContext>(
+      (active) => ({
+        backupDir,
+        isDefaultBackupDir: true,
+        folder: { id: active.folder.folderId, name: active.folder.name },
+        appVersion: '1.0.0',
+        now: () => new Date(2026, 11, 9, 15, 0, 0),
+      }),
+    );
+
+    let current: FolderSession | null = null;
+    const handlers = setupHandlers(() => current, getContext);
+
+    expect(await handlers.get('api:backup.list')!({}, {})).toMatchObject({
+      ok: false,
+      error: { code: 'NO_FOLDER' },
+    });
+    expect(getContext).not.toHaveBeenCalled();
+
+    current = session;
+    expect(await handlers.get('api:backup.create')!({}, {})).toMatchObject({
+      ok: true,
+    });
+    expect(await handlers.get('api:backup.list')!({}, {})).toMatchObject({
+      ok: true,
+      data: {
+        backups: [expect.objectContaining({ kind: 'manual' })],
+      },
+    });
+    expect(getContext).toHaveBeenCalledTimes(2);
+    expect(getContext).toHaveBeenNthCalledWith(1, session);
+    expect(getContext).toHaveBeenNthCalledWith(2, session);
   });
 });

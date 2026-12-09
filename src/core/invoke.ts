@@ -6,6 +6,7 @@ import {
   type Result,
 } from '@shared/errors';
 import { createI18n } from '@shared/i18n';
+import type { HandlerContext } from './context';
 import type { Db } from './db/client';
 import { handlers } from './handlers';
 
@@ -26,6 +27,7 @@ export function invoke(
   db: Db,
   name: string,
   rawInput: unknown,
+  ctx?: HandlerContext,
 ): Result<unknown> {
   if (!Object.hasOwn(api, name)) {
     return failure('VALIDATION', 'errors.unknownOperation', { name });
@@ -47,8 +49,12 @@ export function invoke(
   try {
     // Único cast: o nome é escolhido em tempo de execução, então o TS não
     // consegue correlacionar handler e entrada; a entrada já foi validada acima.
-    const handler = handlers[op] as (db: Db, input: unknown) => unknown;
-    return { ok: true, data: handler(db, parsed.data) };
+    const handler = handlers[op] as (
+      db: Db,
+      input: unknown,
+      ctx: HandlerContext | undefined,
+    ) => unknown;
+    return { ok: true, data: handler(db, parsed.data, ctx) };
   } catch (err) {
     if (err instanceof AppError) {
       return failure(err.code, err.key, err.params);
@@ -62,6 +68,7 @@ export function invokeTyped<K extends OpName>(
   db: Db,
   name: K,
   input: OpInput<K>,
+  ctx?: HandlerContext,
 ): Result<OpOutput<K>> {
-  return invoke(db, name, input) as Result<OpOutput<K>>;
+  return invoke(db, name, input, ctx) as Result<OpOutput<K>>;
 }

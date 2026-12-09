@@ -16,8 +16,8 @@ const parse = (name: string, input: unknown) =>
   api[name as OpName].input.safeParse(input);
 
 describe('contrato de operações', () => {
-  test('15 operações, todas com descrição', () => {
-    expect(Object.keys(api)).toHaveLength(15);
+  test('17 operações, todas com descrição', () => {
+    expect(Object.keys(api)).toHaveLength(17);
     for (const op of Object.values(api))
       expect(op.description.trim().length).toBeGreaterThan(20);
   });
@@ -128,5 +128,19 @@ describe('contrato de operações', () => {
     expect(ok).toBeNull();
     expectTypeOf<OpOutput<'accounts.delete'>>().toEqualTypeOf<null>();
     expectTypeOf<OpOutput<'transactions.delete'>>().toEqualTypeOf<null>();
+  });
+
+  test('contrato não expõe restore nem backupDir/autoBackup', () => {
+    for (const name of Object.keys(api)) {
+      expect(name).not.toMatch(/restore/i);
+    }
+    for (const op of Object.values(api)) {
+      const schemaJson = z.toJSONSchema(op.input) as {
+        properties?: Record<string, unknown>;
+      };
+      for (const key of Object.keys(schemaJson.properties ?? {})) {
+        expect(key).not.toMatch(/backupDir|autoBackup/);
+      }
+    }
   });
 });

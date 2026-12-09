@@ -1,6 +1,7 @@
 import type { IpcMain } from 'electron';
 import { api } from '@shared/api';
 import { AppError, type Result } from '@shared/errors';
+import type { HandlerContext } from '@core/context';
 import { invoke } from '@core/invoke';
 import type { FolderSession } from '@core/folder/session';
 
@@ -23,6 +24,7 @@ function noFolderResult(): Result<never> {
 export function registerIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   getSession: () => FolderSession | null,
+  getContext?: (session: FolderSession) => HandlerContext,
 ): void {
   for (const name of Object.keys(api)) {
     ipcMain.handle(`api:${name}`, (_event, input: unknown) => {
@@ -30,7 +32,7 @@ export function registerIpc(
       if (!session) {
         return noFolderResult();
       }
-      const res = invoke(session.db, name, input);
+      const res = invoke(session.db, name, input, getContext?.(session));
       if (res.ok) {
         session.markChanged();
       }
