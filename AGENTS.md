@@ -72,7 +72,8 @@ Every operation goes through one contract, `src/shared/api.ts`:
 
 Follow these rules for every feature, in this order:
 
-1. **Work in a worktree.** Never develop a feature directly in the main checkout. Create one git worktree per feature under `.worktrees/` at the repository root, branching from `dev`:
+1. **Start from local `dev`.** Every feature branch is created from the local `dev` branch, never from `main` or `origin/*`. This overrides any plan or spec that says to branch from (or rebase onto) `main`.
+2. **Work in a worktree.** Never develop a feature directly in the main checkout. Create one git worktree per feature under `.worktrees/` at the repository root:
 
    ```bash
    git worktree add .worktrees/<feature-name> -b feat/<feature-name> dev
@@ -80,9 +81,9 @@ Follow these rules for every feature, in this order:
 
    Run `npm install` inside the new worktree before building or testing.
 
-2. **Done means `npm run verify` passes.** A feature is not complete until `npm run verify` (typecheck + lint + tests with coverage) succeeds in its worktree. Never merge with failing checks.
-3. **Merge into local `dev`, no pull request.** When the feature is complete, merge its branch into the local `dev` branch. Do not open a PR, and do not merge into or push `main` unless explicitly asked.
-4. **Clean up after the merge.**
+3. **Done means `npm run verify` passes.** A feature is not complete until `npm run verify` (typecheck + lint + tests with coverage) succeeds in its worktree. Never merge with failing checks.
+4. **Merge into local `dev`, no pull request.** When the feature is complete, merge its branch into the local `dev` branch. Do not open a PR, and do not merge into or push `main` unless explicitly asked.
+5. **Clean up after the merge.**
    - Remove the worktree (`git worktree remove .worktrees/<feature-name>`) and delete its merged branch (`git branch -d feat/<feature-name>`).
    - Move the feature's spec and plan to `docs/superpowers/specs/archived/` and `docs/superpowers/plans/archived/` (with `git mv`), and commit that on `dev`.
 
