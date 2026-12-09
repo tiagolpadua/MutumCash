@@ -1,0 +1,326 @@
+import { realpath } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import type { IpcMain } from 'electron';
+import { MANIFEST_FILE, QUIT_TIMEOUT_MS } from '@core/folder/constants';
+import { createFolder } from '@core/folder/create';
+import { exists } from '@core/folder/fsutil';
+import { hasLegacyDb, importLegacy } from '@core/folder/import-legacy';
+import { removeLock } from '@core/folder/manifest';
+import { openFolder, type Ask } from '@core/folder/open';
+import {
+  clearRecents,
+  readRecents,
+  removeRecent,
+  touchRecent,
+} from '@core/folder/recent';
+import { FolderSession } from '@core/folder/session';
+import type { FolderDeps, OpenFolder } from '@core/folder/types';
+import type { FolderState, RecentEntry, SyncStatus } from '@shared/folder';
+
+export const FOLDER_CHANGED_CHANNEL = 'folder:changed';
+
+export type ControllerDeps = FolderDeps & {
+  ask: Ask;
+  askCloseUnpublished: () => Promise<'close' | 'cancel'>;
+  pickFolder: (purpose: 'create' | 'open') => Promise<string | null>;
+  showError: (key: string) => void;
+  onState: (s: FolderState) => void;
+  onDataChanged: () => void;
+  reveal: (path: string) => void;
+};
+
+async function canonicalPath(p: string): Promise<string> {
+  try {
+    return await realpath(p);
+  } catch {
+    return resolve(p);
+  }
+}
+
+async function isSamePath(a: string, b: string): Promise<boolean> {
+  return (await canonicalPath(a)) === (await canonicalPath(b));
+}
+
+function assertNonEmptyString(value: unknown, label: string): string {
+  if (typeof value !== 'string' || value.length === 0) {
+    throw new Error(`invalid ${label}`);
+  }
+  return value;
+}
+
+/** Coordinates folder lifecycle, active `FolderSession`, recents, and state notifications. */
+export class FolderController {
+  private readonly deps: ControllerDeps;
+  private currentSession: FolderSession | null = null;
+
+  constructor(deps: ControllerDeps) {
+    this.deps = deps;
+  }
+
+  get session(): FolderSession | null {
+    return this.currentSession;
+  }
+
+  /** List recent folders annotated with whether their manifest currently exists on disk. */
+  async recents(): Promise<(RecentEntry & { available: boolean })[]> {
+    const entries = await readRecents(this.deps.userData);
+    return Promise.all(
+      entries.map(async (entry) => ({
+        path: entry.path,
+        name: entry.name,
+        folderId: entry.folderId,
+        lastOpenedAt: entry.lastOpenedAt,
+        available: await exists(join(entry.path, MANIFEST_FILE)),
+      })),
+    );
+  }
+
+  /** Return the current folder state (`none` with recents/legacy info, or `open`). */
+  async state(): Promise<FolderState> {
+    if (this.currentSession !== null) {
+      return this.openState(this.currentSession);
+    }
+    const [recents, hasLegacy] = await Promise.all([
+      this.recents(),
+      hasLegacyDb(this.deps.userData),
+    ]);
+    return { kind: 'none', recents, hasLegacy };
+  }
+
+  /** Reopen the most recent folder if available, otherwise remain in `none` state. */
+  async startup(): Promise<void> {
+    const list = await this.recents();
+    const first = list[0];
+    if (!first || !first.available) {
+      await this.emitState();
+      return;
+    }
+
+    const res = await openFolder(first.path, this.deps, this.deps.ask);
+    if (res.kind !== 'ok') {
+      if (res.kind !== 'cancelled') {
+        this.deps.showError(`folder.errors.${res.kind}`);
+      }
+      await this.emitState();
+      return;
+    }
+
+    await this.activateFolder(res.folder, res.publishNow);
+  }
+
+  /** Prompt for an empty directory and initialize a new data folder there. */
+  async create(): Promise<void> {
+    await this.createOrMigrate((path) => createFolder(path, this.deps));
+  }
+
+  /** Prompt for an existing data folder and open it. */
+  async open(): Promise<void> {
+    const path = await this.deps.pickFolder('open');
+    if (path === null) {
+      return;
+    }
+    await this.openPath(path);
+  }
+
+  /** Open a specific recent folder path without showing the directory picker. */
+  async openRecent(path: string): Promise<void> {
+    await this.openPath(path);
+  }
+
+  /** Prompt for an empty directory and migrate the legacy `mutumcash.db` into it. */
+  async migrateLegacy(): Promise<void> {
+    await this.createOrMigrate((path) => importLegacy(path, this.deps));
+  }
+
+  /** Remove a single path from the recent folders list and broadcast updated state. */
+  async removeRecent(path: string): Promise<void> {
+    await removeRecent(this.deps.userData, path);
+    await this.emitState();
+  }
+
+  /** Clear all recent folder entries and broadcast updated state. */
+  async clearRecents(): Promise<void> {
+    await clearRecents(this.deps.userData);
+    await this.emitState();
+  }
+
+  /**
+   * Close the active folder session. If unpublished changes exist in `error` or
+   * `conflict` state, prompts first and returns `false` if the user cancels.
+   */
+  async close(): Promise<boolean> {
+    const session = this.currentSession;
+    if (session === null) {
+      return true;
+    }
+
+    const status = session.status;
+    if (status.state === 'error' || status.state === 'conflict') {
+      const choice = await this.deps.askCloseUnpublished();
+      if (choice === 'cancel') {
+        return false;
+      }
+    }
+
+    await session.close();
+    if (this.currentSession === session) {
+      this.currentSession = null;
+    }
+    await this.emitState();
+    return true;
+  }
+
+  /** Trigger an immediate publish on the active session, if any. */
+  async publishNow(): Promise<void> {
+    if (!this.currentSession) {
+      return;
+    }
+    await this.currentSession.publishNow();
+  }
+
+  /** Resolve an active runtime conflict using the chosen version. */
+  async resolveConflict(choice: 'useFolder' | 'keepMine'): Promise<void> {
+    if (!this.currentSession) {
+      return;
+    }
+    await this.currentSession.resolveConflict(choice);
+  }
+
+  /** Reveal the currently open folder in the OS file manager. */
+  reveal(): void {
+    if (!this.currentSession) {
+      return;
+    }
+    this.deps.reveal(this.currentSession.folder.path);
+  }
+
+  /** Close any active session for app shutdown using `QUIT_TIMEOUT_MS` without prompting. */
+  async quit(): Promise<void> {
+    const session = this.currentSession;
+    if (!session) {
+      return;
+    }
+    this.currentSession = null;
+    await session.close({ timeoutMs: QUIT_TIMEOUT_MS });
+  }
+
+  private async createOrMigrate(
+    run: (
+      path: string,
+    ) => Promise<{ kind: 'ok'; folder: OpenFolder } | { kind: 'notEmpty' }>,
+  ): Promise<void> {
+    const path = await this.deps.pickFolder('create');
+    if (path === null) {
+      return;
+    }
+    if (!(await this.close())) {
+      return;
+    }
+    const res = await run(path);
+    if (res.kind !== 'ok') {
+      this.deps.showError(`folder.errors.${res.kind}`);
+      return;
+    }
+    await this.activateFolder(res.folder, false);
+  }
+
+  private async openPath(path: string): Promise<void> {
+    if (
+      this.currentSession !== null &&
+      (await isSamePath(this.currentSession.folder.path, path))
+    ) {
+      return;
+    }
+    if (!(await this.close())) {
+      return;
+    }
+    const res = await openFolder(path, this.deps, this.deps.ask);
+    if (res.kind !== 'ok') {
+      if (res.kind !== 'cancelled') {
+        this.deps.showError(`folder.errors.${res.kind}`);
+      }
+      return;
+    }
+    await this.activateFolder(res.folder, res.publishNow);
+  }
+
+  private async activateFolder(
+    folder: OpenFolder,
+    publishNow: boolean,
+  ): Promise<void> {
+    try {
+      await touchRecent(
+        this.deps.userData,
+        { path: folder.path, name: folder.name, folderId: folder.folderId },
+        this.deps.now(),
+      );
+    } catch (err) {
+      if (folder.db.$client.open) {
+        folder.db.$client.close();
+      }
+      await removeLock(folder.path, this.deps.machine.machineId).catch(
+        () => {},
+      );
+      throw err;
+    }
+
+    const session = new FolderSession(folder, this.deps, {
+      onStatus: (status) => {
+        if (this.currentSession === session) {
+          this.deps.onState(this.openState(session, status));
+        }
+      },
+      onExternalChange: () => {
+        this.deps.onDataChanged();
+      },
+    });
+    this.currentSession = session;
+    this.deps.onState(this.openState(session));
+    if (publishNow) {
+      void session.publishNow();
+    }
+  }
+
+  private openState(
+    session: FolderSession,
+    status: SyncStatus = session.status,
+  ): FolderState {
+    return {
+      kind: 'open',
+      name: session.folder.name,
+      path: session.folder.path,
+      status,
+      conflictCopies: session.folder.conflictCopies,
+    };
+  }
+
+  private async emitState(): Promise<void> {
+    this.deps.onState(await this.state());
+  }
+}
+
+/** Registers `folder:*` IPC handlers delegating to the `FolderController`. */
+export function registerFolderIpc(
+  ipcMain: Pick<IpcMain, 'handle'>,
+  c: FolderController,
+): void {
+  ipcMain.handle('folder:state', () => c.state());
+  ipcMain.handle('folder:create', () => c.create());
+  ipcMain.handle('folder:open', () => c.open());
+  ipcMain.handle('folder:openRecent', (_event, path: unknown) =>
+    c.openRecent(assertNonEmptyString(path, 'folder path')),
+  );
+  ipcMain.handle('folder:removeRecent', (_event, path: unknown) =>
+    c.removeRecent(assertNonEmptyString(path, 'folder path')),
+  );
+  ipcMain.handle('folder:migrateLegacy', () => c.migrateLegacy());
+  ipcMain.handle('folder:close', () => c.close());
+  ipcMain.handle('folder:publishNow', () => c.publishNow());
+  ipcMain.handle('folder:resolveConflict', (_event, choice: unknown) => {
+    if (choice !== 'useFolder' && choice !== 'keepMine') {
+      throw new Error('invalid conflict resolution choice');
+    }
+    return c.resolveConflict(choice);
+  });
+  ipcMain.handle('folder:reveal', () => c.reveal());
+}
