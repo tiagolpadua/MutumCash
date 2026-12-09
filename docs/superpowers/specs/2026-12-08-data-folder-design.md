@@ -1,6 +1,6 @@
 # Design: User-chosen data folder (cloud-drive friendly)
 
-Date: 2026-12-08 · Size: project · Builds on: [foundation design](2026-12-08-fundacao-contas-lancamentos-design.md), [i18n design](archived/2026-12-08-i18n-design.md)
+Date: 2026-12-08 · Size: project · Builds on: [foundation design](archived/2026-12-08-fundacao-contas-lancamentos-design.md), [i18n design](archived/2026-12-08-i18n-design.md)
 
 ## Intent
 

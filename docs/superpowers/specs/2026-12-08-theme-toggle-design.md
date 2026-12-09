@@ -1,6 +1,6 @@
 # Design — Light / dark theme toggle
 
-Date: 2026-12-08 · Size: small change · Builds on: [foundation design](2026-12-08-fundacao-contas-lancamentos-design.md)
+Date: 2026-12-08 · Size: small change · Builds on: [foundation design](archived/2026-12-08-fundacao-contas-lancamentos-design.md)
 
 ## Intent
 

@@ -1,6 +1,6 @@
 # Design — Backup and restore (stage 2)
 
-Date: 2026-12-08 · Builds on: [foundation design](2026-12-08-fundacao-contas-lancamentos-design.md) (section "Etapa 2"), [i18n design](archived/2026-12-08-i18n-design.md), [ARCHITECTURE.md](../../../ARCHITECTURE.md)
+Date: 2026-12-08 · Builds on: [foundation design](archived/2026-12-08-fundacao-contas-lancamentos-design.md) (section "Etapa 2"), [i18n design](archived/2026-12-08-i18n-design.md), [ARCHITECTURE.md](../../../ARCHITECTURE.md)
 
 ## Intent
 

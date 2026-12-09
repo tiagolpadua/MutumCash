@@ -8,7 +8,7 @@
 
 **Tech Stack:** Electron 45.6.2, electron-vite 6, Vite 8, React 19, TypeScript 6, better-sqlite3 13, drizzle-orm 0.45 + drizzle-kit 0.31, zod 4, Vitest 5, Tailwind v4, shadcn/ui, React Router 8 (HashRouter), TanStack Query 5 / Table, react-hook-form, Zustand 5, date-fns 4, lucide-react, sonner.
 
-**Spec:** [docs/superpowers/specs/2026-12-08-fundacao-contas-lancamentos-design.md](../specs/2026-12-08-fundacao-contas-lancamentos-design.md)
+**Spec:** [docs/superpowers/specs/archived/2026-12-08-fundacao-contas-lancamentos-design.md](../../specs/archived/2026-12-08-fundacao-contas-lancamentos-design.md)
 
 ## Global Constraints
 

@@ -1,6 +1,6 @@
 # Design — Fundação + Contas e Lançamentos
 
-Data: 2026-12-08 · Base: [ARCHITECTURE.md](../../../ARCHITECTURE.md)
+Data: 2026-12-08 · Base: [ARCHITECTURE.md](../../../../ARCHITECTURE.md)
 
 ## Intenção
 
