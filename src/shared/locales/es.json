@@ -28,7 +28,8 @@
     "currencyChangeBlocked": "No se puede cambiar la moneda porque la nueva moneda usa un número de decimales distinto del actual y ya existen cuentas",
     "currencyRelabelNeedsConfirmation": "Cambiar la moneda solo renombra los importes existentes, sin convertirlos. Confirma para continuar.",
     "settingsAlreadyInitialized": "La configuración ya fue inicializada",
-    "settingsNotInitialized": "La configuración aún no ha sido inicializada"
+    "settingsNotInitialized": "La configuración aún no ha sido inicializada",
+    "noFolder": "No hay ninguna carpeta de datos abierta"
   },
   "validation": {
     "invalidId": "Identificador no válido",
@@ -181,5 +182,58 @@
     "light": "Claro",
     "dark": "Oscuro",
     "saveError": "No se pudo cambiar el tema"
+  },
+  "menu": {
+    "file": "Archivo",
+    "newFolder": "Nueva carpeta de datos…",
+    "openFolder": "Abrir carpeta de datos…",
+    "openRecent": "Abrir recientes",
+    "clearRecents": "Limpiar recientes",
+    "revealMac": "Mostrar carpeta en el Finder",
+    "revealOther": "Mostrar carpeta en el Explorador",
+    "saveNow": "Guardar en la carpeta ahora",
+    "closeFolder": "Cerrar carpeta",
+    "quit": "Salir",
+    "edit": "Editar",
+    "view": "Ver",
+    "window": "Ventana"
+  },
+  "folder": {
+    "start": {
+      "title": "¿Dónde deberían guardarse tus datos?",
+      "create": "Crear nueva carpeta de datos…",
+      "open": "Abrir carpeta existente…",
+      "migrate": "Mover mis datos actuales a una carpeta…",
+      "recent": "Recientes",
+      "unavailable": "(no disponible)",
+      "remove": "Quitar de la lista"
+    },
+    "errors": {
+      "notEmpty": "Esta carpeta no está vacía y no es una carpeta de MutumCash. Elige una carpeta vacía.",
+      "notDataFolder": "Esta no es una carpeta de datos de MutumCash.",
+      "newerFormat": "Esta carpeta fue creada por una versión más reciente de MutumCash.",
+      "newerSchema": "Esta carpeta fue creada por una versión más reciente de MutumCash.",
+      "unavailable": "No se puede acceder a esta carpeta."
+    },
+    "dialogs": {
+      "foreignLock": "Esta carpeta está abierta en {{machine}} desde {{time}}.",
+      "openAnyway": "Abrir de todos modos",
+      "stillSyncing": "La carpeta aún se está sincronizando.",
+      "retry": "Intentar de nuevo",
+      "conflict": "Esta carpeta fue modificada en {{machine}} ({{time}}) y esta computadora tiene cambios que no se guardaron en la carpeta.",
+      "useFolder": "Usar la versión de la carpeta",
+      "keepMine": "Mantener la mía",
+      "loserNote": "La otra versión se conservará en la carpeta de respaldos.",
+      "closeUnpublished": "No se pudo guardar en la carpeta. ¿Cerrar de todos modos? Tus cambios permanecen en esta computadora y se guardarán la próxima vez.",
+      "closeAnyway": "Cerrar de todos modos"
+    },
+    "status": {
+      "saved": "guardado {{ago}}",
+      "saving": "guardando…",
+      "error": "no se pudo guardar en la carpeta",
+      "conflict": "conflicto",
+      "conflictCopies": "Se encontraron copias en conflicto creadas por tu aplicación de sincronización",
+      "reveal": "Mostrar en la carpeta"
+    }
   }
 }

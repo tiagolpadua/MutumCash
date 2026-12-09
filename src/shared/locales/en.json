@@ -28,7 +28,8 @@
     "currencyChangeBlocked": "The currency cannot be changed because the new currency uses a different number of decimal places than the current one, and accounts already exist",
     "currencyRelabelNeedsConfirmation": "Changing the currency only relabels existing amounts without converting them. Confirm to continue.",
     "settingsAlreadyInitialized": "Settings have already been initialized",
-    "settingsNotInitialized": "Settings have not been initialized yet"
+    "settingsNotInitialized": "Settings have not been initialized yet",
+    "noFolder": "No data folder is open"
   },
   "validation": {
     "invalidId": "Invalid identifier",
@@ -181,5 +182,58 @@
     "light": "Light",
     "dark": "Dark",
     "saveError": "Could not change the theme"
+  },
+  "menu": {
+    "file": "File",
+    "newFolder": "New Data Folder…",
+    "openFolder": "Open Data Folder…",
+    "openRecent": "Open Recent",
+    "clearRecents": "Clear Recent",
+    "revealMac": "Show Folder in Finder",
+    "revealOther": "Show Folder in Explorer",
+    "saveNow": "Save to Folder Now",
+    "closeFolder": "Close Folder",
+    "quit": "Quit",
+    "edit": "Edit",
+    "view": "View",
+    "window": "Window"
+  },
+  "folder": {
+    "start": {
+      "title": "Where should your data live?",
+      "create": "Create new data folder…",
+      "open": "Open existing folder…",
+      "migrate": "Move my current data to a folder…",
+      "recent": "Recent",
+      "unavailable": "(unavailable)",
+      "remove": "Remove from list"
+    },
+    "errors": {
+      "notEmpty": "This folder isn't empty and isn't a MutumCash folder. Choose an empty folder.",
+      "notDataFolder": "This isn't a MutumCash data folder.",
+      "newerFormat": "This folder was created by a newer version of MutumCash.",
+      "newerSchema": "This folder was created by a newer version of MutumCash.",
+      "unavailable": "This folder can't be reached."
+    },
+    "dialogs": {
+      "foreignLock": "This folder is open on {{machine}} since {{time}}.",
+      "openAnyway": "Open anyway",
+      "stillSyncing": "The folder is still syncing.",
+      "retry": "Try again",
+      "conflict": "This folder was changed on {{machine}} ({{time}}) and this computer has changes that weren't saved to the folder.",
+      "useFolder": "Use the folder's version",
+      "keepMine": "Keep mine",
+      "loserNote": "The other version will be kept in the backups folder.",
+      "closeUnpublished": "Couldn't save to the folder. Close anyway? Your changes stay on this computer and will be saved next time.",
+      "closeAnyway": "Close anyway"
+    },
+    "status": {
+      "saved": "saved {{ago}}",
+      "saving": "saving…",
+      "error": "couldn't save to the folder",
+      "conflict": "conflict",
+      "conflictCopies": "Found conflict copies created by your sync app",
+      "reveal": "Show in folder"
+    }
   }
 }

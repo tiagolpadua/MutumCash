@@ -28,7 +28,8 @@
     "currencyChangeBlocked": "Não é possível alterar a moeda porque a nova moeda usa um número de casas decimais diferente da atual e já existem contas",
     "currencyRelabelNeedsConfirmation": "Alterar a moeda apenas renomeia os valores existentes, sem convertê-los. Confirme para continuar.",
     "settingsAlreadyInitialized": "As configurações já foram inicializadas",
-    "settingsNotInitialized": "As configurações ainda não foram inicializadas"
+    "settingsNotInitialized": "As configurações ainda não foram inicializadas",
+    "noFolder": "Nenhuma pasta de dados aberta"
   },
   "validation": {
     "invalidId": "Identificador inválido",
@@ -181,5 +182,58 @@
     "light": "Claro",
     "dark": "Escuro",
     "saveError": "Não foi possível mudar o tema"
+  },
+  "menu": {
+    "file": "Arquivo",
+    "newFolder": "Nova pasta de dados…",
+    "openFolder": "Abrir pasta de dados…",
+    "openRecent": "Abrir recentes",
+    "clearRecents": "Limpar recentes",
+    "revealMac": "Mostrar pasta no Finder",
+    "revealOther": "Mostrar pasta no Explorador",
+    "saveNow": "Salvar na pasta agora",
+    "closeFolder": "Fechar pasta",
+    "quit": "Sair",
+    "edit": "Editar",
+    "view": "Visualizar",
+    "window": "Janela"
+  },
+  "folder": {
+    "start": {
+      "title": "Onde seus dados devem ficar?",
+      "create": "Criar nova pasta de dados…",
+      "open": "Abrir pasta existente…",
+      "migrate": "Mover meus dados atuais para uma pasta…",
+      "recent": "Recentes",
+      "unavailable": "(indisponível)",
+      "remove": "Remover da lista"
+    },
+    "errors": {
+      "notEmpty": "Esta pasta não está vazia e não é uma pasta do MutumCash. Escolha uma pasta vazia.",
+      "notDataFolder": "Esta não é uma pasta de dados do MutumCash.",
+      "newerFormat": "Esta pasta foi criada por uma versão mais recente do MutumCash.",
+      "newerSchema": "Esta pasta foi criada por uma versão mais recente do MutumCash.",
+      "unavailable": "Não foi possível acessar esta pasta."
+    },
+    "dialogs": {
+      "foreignLock": "Esta pasta está aberta em {{machine}} desde {{time}}.",
+      "openAnyway": "Abrir mesmo assim",
+      "stillSyncing": "A pasta ainda está sincronizando.",
+      "retry": "Tentar de novo",
+      "conflict": "Esta pasta foi alterada em {{machine}} ({{time}}) e este computador tem alterações que não foram salvas na pasta.",
+      "useFolder": "Usar a versão da pasta",
+      "keepMine": "Manter a minha",
+      "loserNote": "A outra versão será mantida na pasta de backups.",
+      "closeUnpublished": "Não foi possível salvar na pasta. Fechar mesmo assim? Suas alterações ficam neste computador e serão salvas na próxima vez.",
+      "closeAnyway": "Fechar mesmo assim"
+    },
+    "status": {
+      "saved": "salvo {{ago}}",
+      "saving": "salvando…",
+      "error": "não foi possível salvar na pasta",
+      "conflict": "conflito",
+      "conflictCopies": "Foram encontradas cópias em conflito criadas pelo seu aplicativo de sincronização",
+      "reveal": "Mostrar na pasta"
+    }
   }
 }

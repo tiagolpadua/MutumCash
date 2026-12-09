@@ -1,6 +1,11 @@
 import { createI18n } from './i18n';
 
-export type ErrorCode = 'VALIDATION' | 'NOT_FOUND' | 'CONFLICT' | 'INTERNAL';
+export type ErrorCode =
+  | 'VALIDATION'
+  | 'NOT_FOUND'
+  | 'CONFLICT'
+  | 'NO_FOLDER'
+  | 'INTERNAL';
 export type ErrorParams = Record<string, string | number>;
 
 // English rendering for logs and consumers without i18n; UIs translate `key`.
