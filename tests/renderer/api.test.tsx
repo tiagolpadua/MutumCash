@@ -12,6 +12,7 @@ import {
   useMonthSummary,
   useTransactions,
 } from '@renderer/lib/api';
+import { i18n, setLanguage } from '@renderer/lib/i18n';
 import { AppError } from '@shared/errors';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn<(msg: string) => void>() } }));
@@ -72,6 +73,40 @@ describe('call', () => {
   });
 });
 
+describe('call translation', () => {
+  const failure = {
+    ok: false,
+    error: {
+      code: 'NOT_FOUND',
+      key: 'errors.accountNotFound',
+      params: {},
+      message: 'Account not found',
+    },
+  };
+
+  test('message is translated into the active language', async () => {
+    setLanguage('pt-BR');
+    invoke.mockResolvedValue(failure);
+    const error = await call('accounts.delete', { id: 1 }).catch(
+      (e: unknown) => e as AppError,
+    );
+    expect((error as AppError).message).toBe(
+      i18n.getFixedT('pt-BR')('errors.accountNotFound'),
+    );
+    expect((error as AppError).message).not.toBe('Account not found');
+    expect((error as AppError).key).toBe('errors.accountNotFound');
+    setLanguage('en');
+  });
+
+  test('unknown key falls back to the server message', async () => {
+    invoke.mockResolvedValue({
+      ok: false,
+      error: { ...failure.error, key: 'errors.fromTheFuture', message: 'Boom' },
+    });
+    await expect(call('accounts.delete', { id: 1 })).rejects.toThrow('Boom');
+  });
+});
+
 describe('queries', () => {
   beforeEach(() => {
     invoke.mockResolvedValue({ ok: true, data: [] });
@@ -113,6 +148,23 @@ describe('queries', () => {
 });
 
 describe('useApiMutation', () => {
+  test('settings.* também invalida settings e categories', async () => {
+    invoke.mockResolvedValue({ ok: true, data: {} });
+    const { client, wrapper } = setup();
+    const spy = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useApiMutation('settings.update'), {
+      wrapper,
+    });
+    await act(() => result.current.mutateAsync({ language: 'en' }));
+    expect(spy.mock.calls.map((c) => c[0]?.queryKey)).toEqual([
+      ['accounts'],
+      ['transactions'],
+      ['summary'],
+      ['settings'],
+      ['categories'],
+    ]);
+  });
+
   test('sucesso invalida accounts, transactions e summary', async () => {
     invoke.mockResolvedValue({ ok: true, data: { id: 1 } });
     const { client, wrapper } = setup();

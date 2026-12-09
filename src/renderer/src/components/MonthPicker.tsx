@@ -1,10 +1,11 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { currentMonth } from '@shared/dates';
 import { Button } from '@renderer/components/ui/button';
-import { formatMonthLabel } from '@renderer/lib/format';
+import { useFormatting } from '@renderer/lib/settings';
 import { useUiStore } from '@renderer/stores/ui';
 
 export function MonthPicker(): React.JSX.Element {
+  const { formatMonthLabel } = useFormatting();
   const month = useUiStore((s) => s.month);
   const shiftMonth = useUiStore((s) => s.shiftMonth);
   const setMonth = useUiStore((s) => s.setMonth);

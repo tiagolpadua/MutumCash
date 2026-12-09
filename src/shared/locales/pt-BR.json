@@ -57,5 +57,16 @@
     "wallet": "Carteira",
     "investment": "Investimentos",
     "other": "Outra"
+  },
+  "startup": {
+    "errorTitle": "Não foi possível carregar suas configurações",
+    "errorHint": "Algo deu errado ao iniciar o MutumCash."
+  },
+  "welcome": {
+    "tagline": "Suas finanças, no seu computador.",
+    "continue": "Continuar"
+  },
+  "settings": {
+    "title": "Configurações"
   }
 }

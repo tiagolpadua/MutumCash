@@ -13,8 +13,8 @@ import {
 
 const items = [
   { to: '/', label: 'Visão geral', icon: LayoutDashboard },
-  { to: '/contas', label: 'Contas', icon: Wallet },
-  { to: '/lancamentos', label: 'Lançamentos', icon: ArrowLeftRight },
+  { to: '/accounts', label: 'Contas', icon: Wallet },
+  { to: '/transactions', label: 'Lançamentos', icon: ArrowLeftRight },
 ];
 
 export function AppSidebar(): React.JSX.Element {

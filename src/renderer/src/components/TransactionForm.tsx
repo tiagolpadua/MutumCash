@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ptBR } from 'date-fns/locale';
 import { CalendarIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -31,7 +30,8 @@ import {
 } from '@renderer/components/ui/select';
 import { Textarea } from '@renderer/components/ui/textarea';
 import { useAccounts, useApiMutation, useCategories } from '@renderer/lib/api';
-import { formatDateBR } from '@renderer/lib/format';
+import { dateFnsLocale, weekStartsOn } from '@renderer/lib/format';
+import { useFormatting } from '@renderer/lib/settings';
 import { useUiStore } from '@renderer/stores/ui';
 
 // Observações em branco são tratadas no envio (o schema rejeita '').
@@ -62,6 +62,7 @@ export function TransactionForm({
   transaction,
   onDone,
 }: TransactionFormProps): React.JSX.Element {
+  const { formatDate, language, region } = useFormatting();
   const month = useUiStore((s) => s.month);
   const accountFilter = useUiStore((s) => s.accountFilter);
   const { data: accounts = [] } = useAccounts(false);
@@ -217,14 +218,15 @@ export function TransactionForm({
                 >
                   <CalendarIcon />
                   {isValidISODate(field.value)
-                    ? formatDateBR(field.value)
+                    ? formatDate(field.value)
                     : 'Escolha a data'}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="start">
                 <Calendar
                   mode="single"
-                  locale={ptBR}
+                  locale={dateFnsLocale(language)}
+                  weekStartsOn={weekStartsOn(region)}
                   selected={isoToDate(field.value)}
                   defaultMonth={isoToDate(field.value)}
                   onSelect={(d) => {

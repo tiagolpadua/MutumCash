@@ -24,7 +24,7 @@ import {
   useMonthSummary,
   useTransactions,
 } from '@renderer/lib/api';
-import { formatAmount, formatDateBR } from '@renderer/lib/format';
+import { useFormatting } from '@renderer/lib/settings';
 import { cn } from '@renderer/lib/utils';
 import { useUiStore } from '@renderer/stores/ui';
 
@@ -32,6 +32,7 @@ const GREEN = 'text-green-600 dark:text-green-400';
 const RED = 'text-red-600 dark:text-red-400';
 
 export function OverviewRoute(): React.JSX.Element {
+  const { formatMoney, formatDate } = useFormatting();
   const month = useUiStore((s) => s.month);
   const [creating, setCreating] = useState(false);
   const {
@@ -108,7 +109,7 @@ export function OverviewRoute(): React.JSX.Element {
                   summary.totalBalanceMinor < 0 && RED,
                 )}
               >
-                {formatAmount(summary.totalBalanceMinor)}
+                {formatMoney(summary.totalBalanceMinor)}
               </span>{' '}
               · Previsto ao fim do mês{' '}
               <span
@@ -117,7 +118,7 @@ export function OverviewRoute(): React.JSX.Element {
                   summary.projectedBalanceMinor < 0 && RED,
                 )}
               >
-                {formatAmount(summary.projectedBalanceMinor)}
+                {formatMoney(summary.projectedBalanceMinor)}
               </span>
             </p>
           )}
@@ -127,7 +128,7 @@ export function OverviewRoute(): React.JSX.Element {
               <CardHeader className="flex-row items-center justify-between">
                 <CardTitle>Contas</CardTitle>
                 <Link
-                  to="/contas"
+                  to="/accounts"
                   className="text-sm text-muted-foreground hover:underline"
                 >
                   Gerenciar
@@ -150,7 +151,7 @@ export function OverviewRoute(): React.JSX.Element {
                             a.currentBalanceMinor < 0 && RED,
                           )}
                         >
-                          {formatAmount(a.currentBalanceMinor)}
+                          {formatMoney(a.currentBalanceMinor)}
                         </span>
                       </li>
                     ))}
@@ -163,7 +164,7 @@ export function OverviewRoute(): React.JSX.Element {
               <CardHeader className="flex-row items-center justify-between">
                 <CardTitle>Últimos lançamentos</CardTitle>
                 <Link
-                  to="/lancamentos"
+                  to="/transactions"
                   className="text-sm text-muted-foreground hover:underline"
                 >
                   Ver todos
@@ -189,7 +190,7 @@ export function OverviewRoute(): React.JSX.Element {
                           <div className="min-w-0">
                             <p className="truncate">{t.description}</p>
                             <p className="text-xs text-muted-foreground">
-                              {formatDateBR(t.date)}
+                              {formatDate(t.date)}
                             </p>
                           </div>
                           <Amount kind={t.kind} minor={t.amountMinor} />
@@ -228,6 +229,7 @@ function SummaryCard({
   minor: number;
   className: string;
 }): React.JSX.Element {
+  const { formatMoney } = useFormatting();
   return (
     <Card>
       <CardHeader>
@@ -237,7 +239,7 @@ function SummaryCard({
       </CardHeader>
       <CardContent>
         <p className={cn('text-2xl font-semibold tabular-nums', className)}>
-          {formatAmount(minor)}
+          {formatMoney(minor)}
         </p>
       </CardContent>
     </Card>

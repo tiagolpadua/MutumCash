@@ -57,5 +57,16 @@
     "wallet": "Wallet",
     "investment": "Investments",
     "other": "Other"
+  },
+  "startup": {
+    "errorTitle": "Could not load your settings",
+    "errorHint": "Something went wrong while starting MutumCash."
+  },
+  "welcome": {
+    "tagline": "Your finances, on your computer.",
+    "continue": "Continue"
+  },
+  "settings": {
+    "title": "Settings"
   }
 }

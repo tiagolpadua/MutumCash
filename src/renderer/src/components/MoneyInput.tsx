@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { digitsToMinor } from '@shared/money';
-import { formatAmount } from '@renderer/lib/format';
+import { useFormatting } from '@renderer/lib/settings';
 import { Button } from '@renderer/components/ui/button';
 import { Input } from '@renderer/components/ui/input';
 import { cn } from '@renderer/lib/utils';
@@ -26,12 +26,13 @@ export function MoneyInput({
   id,
   className,
 }: MoneyInputProps): React.JSX.Element {
+  const { formatMoney } = useFormatting();
   const [armed, setArmed] = useState(value < 0);
   // Sincroniza quando o valor muda por fora para um número não nulo.
   if (value !== 0 && armed !== value < 0) setArmed(value < 0);
   const negative = allowNegative && armed;
   const display =
-    negative && value === 0 ? `-${formatAmount(0)}` : formatAmount(value);
+    negative && value === 0 ? `-${formatMoney(0)}` : formatMoney(value);
 
   return (
     <div className="flex items-center gap-2">

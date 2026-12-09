@@ -31,7 +31,8 @@ import {
   TableRow,
 } from '@renderer/components/ui/table';
 import { useAccounts, useApiMutation } from '@renderer/lib/api';
-import { accountTypeLabel, formatAmount } from '@renderer/lib/format';
+import { accountTypeLabel } from '@renderer/lib/format';
+import { useFormatting } from '@renderer/lib/settings';
 import { cn } from '@renderer/lib/utils';
 
 type FormState =
@@ -40,6 +41,7 @@ type FormState =
   | { mode: 'edit'; account: Account };
 
 export function AccountsRoute(): React.JSX.Element {
+  const { formatMoney } = useFormatting();
   const [showArchived, setShowArchived] = useState(false);
   const [formState, setFormState] = useState<FormState>({ mode: 'closed' });
   const [toDelete, setToDelete] = useState<AccountWithBalance | null>(null);
@@ -113,7 +115,7 @@ export function AccountsRoute(): React.JSX.Element {
                     account.currentBalanceMinor < 0 && 'text-destructive',
                   )}
                 >
-                  {formatAmount(account.currentBalanceMinor)}
+                  {formatMoney(account.currentBalanceMinor)}
                 </TableCell>
                 <TableCell>
                   <DropdownMenu modal={false}>

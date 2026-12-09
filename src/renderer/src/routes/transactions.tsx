@@ -46,7 +46,7 @@ import {
   useMonthSummary,
   useTransactions,
 } from '@renderer/lib/api';
-import { formatAmount, formatDateBR } from '@renderer/lib/format';
+import { useFormatting } from '@renderer/lib/settings';
 import { cn } from '@renderer/lib/utils';
 import { useUiStore } from '@renderer/stores/ui';
 
@@ -60,6 +60,7 @@ const features = tableFeatures({});
 const NO_ROWS: TransactionRow[] = [];
 
 export function TransactionsRoute(): React.JSX.Element {
+  const { formatMoney, formatDate } = useFormatting();
   const month = useUiStore((s) => s.month);
   const accountFilter = useUiStore((s) => s.accountFilter);
   const setAccountFilter = useUiStore((s) => s.setAccountFilter);
@@ -99,7 +100,7 @@ export function TransactionsRoute(): React.JSX.Element {
       {
         accessorKey: 'date',
         header: 'Data',
-        cell: ({ row }) => formatDateBR(row.original.date),
+        cell: ({ row }) => formatDate(row.original.date),
       },
       { accessorKey: 'description', header: 'Descrição' },
       {
@@ -171,7 +172,7 @@ export function TransactionsRoute(): React.JSX.Element {
         ),
       },
     ],
-    [toggle],
+    [toggle, formatDate],
   );
 
   const table = useTable({
@@ -273,13 +274,13 @@ export function TransactionsRoute(): React.JSX.Element {
         <div>
           <span className="text-muted-foreground">Receitas </span>
           <span className="tabular-nums text-green-600 dark:text-green-400">
-            {formatAmount(summary?.incomeMinor ?? 0)}
+            {formatMoney(summary?.incomeMinor ?? 0)}
           </span>
         </div>
         <div>
           <span className="text-muted-foreground">Despesas </span>
           <span className="tabular-nums text-red-600 dark:text-red-400">
-            {formatAmount(summary?.expenseMinor ?? 0)}
+            {formatMoney(summary?.expenseMinor ?? 0)}
           </span>
         </div>
         <div>
@@ -290,7 +291,7 @@ export function TransactionsRoute(): React.JSX.Element {
               (summary?.resultMinor ?? 0) < 0 && 'text-destructive',
             )}
           >
-            {formatAmount(summary?.resultMinor ?? 0)}
+            {formatMoney(summary?.resultMinor ?? 0)}
           </span>
         </div>
       </div>

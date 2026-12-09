@@ -1,4 +1,4 @@
-import { formatAmount } from '@renderer/lib/format';
+import { useFormatting } from '@renderer/lib/settings';
 import type { TransactionKind } from '@shared/schemas/transaction';
 import { cn } from '@renderer/lib/utils';
 
@@ -11,6 +11,7 @@ export function Amount({
   minor: number;
   className?: string;
 }): React.JSX.Element {
+  const { formatMoney } = useFormatting();
   const income = kind === 'income';
   return (
     <span
@@ -23,7 +24,7 @@ export function Amount({
       )}
     >
       {income ? '+' : '−'}
-      {formatAmount(minor)}
+      {formatMoney(minor)}
     </span>
   );
 }

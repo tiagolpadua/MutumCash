@@ -57,5 +57,16 @@
     "wallet": "Billetera",
     "investment": "Inversiones",
     "other": "Otra"
+  },
+  "startup": {
+    "errorTitle": "No se pudieron cargar tus ajustes",
+    "errorHint": "Algo salió mal al iniciar MutumCash."
+  },
+  "welcome": {
+    "tagline": "Tus finanzas, en tu computadora.",
+    "continue": "Continuar"
+  },
+  "settings": {
+    "title": "Ajustes"
   }
 }

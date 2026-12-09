@@ -8,6 +8,7 @@ import { useEffect } from 'react';
 import { toast } from 'sonner';
 import type { OpInput, OpName, OpOutput } from '@shared/api';
 import { AppError } from '@shared/errors';
+import { translateKey } from './i18n';
 
 export async function call<K extends OpName>(
   name: K,
@@ -15,11 +16,11 @@ export async function call<K extends OpName>(
 ): Promise<OpOutput<K>> {
   const result = await window.api.invoke(name, input);
   if (!result.ok) {
-    throw new AppError(
-      result.error.code,
-      result.error.key,
-      result.error.params,
-    );
+    const { code, key, params, message } = result.error;
+    const error = new AppError(code, key, params);
+    // Active-language text; the server's English message when the key is unknown.
+    error.message = translateKey(key, params) ?? message;
+    throw error;
   }
   return result.data;
 }
@@ -75,10 +76,10 @@ export function useApiMutation<K extends OpName>(
     mutationFn: (input) => call(name, input),
     ...options,
     onSuccess: async (...args) => {
+      const keys = ['accounts', 'transactions', 'summary'];
+      if (name.startsWith('settings.')) keys.push('settings', 'categories');
       await Promise.all(
-        ['accounts', 'transactions', 'summary'].map((key) =>
-          queryClient.invalidateQueries({ queryKey: [key] }),
-        ),
+        keys.map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
       );
       await options.onSuccess?.(...args);
     },
