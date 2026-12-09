@@ -8,6 +8,8 @@ O MutumCash é um app desktop de finanças pessoais no estilo Organizze que roda
 
 Esta entrega coloca de pé a arquitetura descrita no `ARCHITECTURE.md` e prova que ela funciona com **um fluxo completo de ponta a ponta: contas e lançamentos**. O objetivo é validar a stack (renderer → preload → IPC → service → SQLite) antes de entrar nas regras de negócio difíceis (cartões/faturas, parcelamento, recorrência).
 
+Esta é a **etapa 1 de 3**. As etapas 2 (backup e restauração) e 3 (operar o app por IA via MCP + CLI) vêm depois, cada uma com design próprio (ver [Próximas etapas](#próximas-etapas)). Esta etapa já prepara o terreno para elas: **toda operação do usuário existe num único núcleo** (contrato + services sem dependência do Electron), do qual a tela, o MCP e a CLI são apenas canais.
+
 ## Objetivos
 
 1. Instalar e configurar toda a stack do renderer: Tailwind v4, shadcn/ui, React Router (HashRouter), TanStack Query, TanStack Table, react-hook-form + zod, Zustand, date-fns (ptBR), lucide-react.
@@ -17,11 +19,15 @@ Esta entrega coloca de pé a arquitetura descrita no `ARCHITECTURE.md` e prova q
 5. Layout do app (menu lateral) e três telas: **Visão geral**, **Contas** e **Lançamentos**.
 6. CRUD de contas e de lançamentos (receita/despesa), com saldos calculados.
 7. Testes: services e repositories com Vitest em SQLite `:memory:`; utilitários de dinheiro.
+8. **Núcleo independente do Electron** (`src/core/`): banco, services e o mapa operação → handler não importam `electron`. O main só conecta esse núcleo ao IPC. As etapas 2 e 3 reutilizam o núcleo sem mudanças.
+9. **Cada operação do contrato tem descrição em português e marcação de destrutiva**, prontas para virar ferramentas MCP e comandos CLI.
+10. **A tela se atualiza quando os dados mudam por fora** (por outro processo, como o futuro `MutumCash --mcp`).
 
 ## Fora do escopo (não fazer agora)
 
 - Telas e regras de cartões de crédito, faturas, parcelamento, recorrência, orçamentos, tags e transferências. **As tabelas existem no schema, mas nada as usa.**
-- Gráficos (Recharts), importação OFX/CSV, backup/exportação, criptografia do banco.
+- Backup e restauração (etapa 2) e MCP/CLI (etapa 3).
+- Gráficos (Recharts), importação OFX/CSV, exportação CSV, criptografia do banco.
 - Testes E2E com Playwright.
 - Multi-moeda: tudo em BRL.
 - Internacionalização: a UI é só em português.
@@ -31,6 +37,7 @@ Esta entrega coloca de pé a arquitetura descrita no `ARCHITECTURE.md` e prova q
 - Valores em ponto flutuante em qualquer camada. Dinheiro é sempre **inteiro em centavos**, do banco até a formatação.
 - O renderer acessando Node, o banco ou o `ipcRenderer` genérico. Ele só vê `window.api` com as operações do contrato.
 - Saldo armazenado como valor pronto que pode divergir dos lançamentos. Saldo é sempre `SUM` em SQL.
+- Regra de negócio escrita dentro de handler de IPC ou de componente React. Se uma regra não está no núcleo, a IA não a respeita.
 
 ## Restrições
 
@@ -64,18 +71,22 @@ Esta entrega coloca de pé a arquitetura descrita no `ARCHITECTURE.md` e prova q
 
 ```
 src/
-  shared/                  usado por main, preload e renderer
-    api.ts                 contrato: nome da operação → { input: zod, output: tipo }
+  shared/                  usado por core, main, preload e renderer (sem Node, sem Electron)
+    api.ts                 contrato: nome → { description, input: zod, destructive, tipo de saída }
     schemas/               account.ts, transaction.ts (zod)
     money.ts               parse/format de centavos
-  main/
-    index.ts               cria a janela; abre o banco; roda migrações; registra o IPC
+    errors.ts              AppError { code, message }
+  core/                    núcleo: Node puro, NUNCA importa 'electron'
     db/
       schema.ts            tabelas Drizzle (modelo completo)
-      client.ts            openDb(path) → instância Drizzle; PRAGMAs
-      migrate.ts           aplica as migrações a partir da pasta drizzle/
-    services/              accounts.ts, transactions.ts, categories.ts (regras + consultas)
-    ipc/register.ts        liga o contrato aos services
+      client.ts            openDb(path, migrationsFolder) → instância Drizzle; PRAGMAs; migrações; seed
+    services/              accounts.ts, transactions.ts, categories.ts, summary.ts (regras + consultas)
+    handlers.ts            mapa operação → (db, input validado) => saída; checado contra api.ts
+    invoke.ts              invoke(db, nome, inputBruto): valida com zod, chama o handler, normaliza erros
+    watch.ts               detecta escritas de outros processos (PRAGMA data_version)
+  main/
+    index.ts               cria a janela; abre o banco (caminhos do Electron); registra o IPC
+    ipc.ts                 um ipcMain.handle por operação → core/invoke; repassa "dados mudaram"
   preload/
     index.ts               expõe window.api gerada do contrato
     index.d.ts             declara window.api com os tipos do contrato
@@ -93,13 +104,15 @@ drizzle.config.ts
 
 Remover a demo do template (`Versions.tsx`, `electron.svg`, `wavy-lines.svg`, `base.css`, `main.css`), o handler `ping` e a `electronAPI` genérica exposta no preload.
 
-O `@shared/*` vira alias (`electron.vite.config.ts` para main, preload e renderer; `paths` nos dois tsconfigs, e `src/shared/**/*` nos `include`).
+O `@shared/*` vira alias (`electron.vite.config.ts` para main, preload e renderer; `paths` nos dois tsconfigs, e `src/shared/**/*` nos `include`). `src/core/**/*` entra só no `tsconfig.node.json`. O renderer nunca importa `core/`.
+
+Para garantir que o núcleo não dependa do Electron, um teste (ou regra do oxlint) falha se algum arquivo em `src/core/` importar `electron`.
 
 ### Banco de dados
 
-`client.ts` abre o arquivo com `better-sqlite3`, aplica `journal_mode = WAL` e `foreign_keys = ON` e devolve a instância Drizzle. Em testes, abre `:memory:`.
+`core/db/client.ts` abre o arquivo com `better-sqlite3`, aplica `journal_mode = WAL`, `foreign_keys = ON` e `busy_timeout = 5000` (mais de um processo pode escrever: app e, na etapa 3, o MCP), roda as migrações e o seed, e devolve a instância Drizzle. Em testes, abre `:memory:`. Quem chama passa o caminho do banco e da pasta de migrações. O núcleo não sabe nada sobre `app.getPath`.
 
-**Migrações:** `drizzle-kit generate` grava SQL em `drizzle/`. Na inicialização, `migrate(db, { migrationsFolder })`, onde a pasta é `join(app.getAppPath(), 'drizzle')` em dev e `join(process.resourcesPath, 'drizzle')` empacotado (`extraResources` no `electron-builder.yml`). O `better-sqlite3` entra em `asarUnpack`.
+**Migrações:** `drizzle-kit generate` grava SQL em `drizzle/`. Na inicialização, `migrate(db, { migrationsFolder })`. O main passa como pasta `join(app.getAppPath(), 'drizzle')` em dev e `join(process.resourcesPath, 'drizzle')` empacotado (`extraResources` no `electron-builder.yml`). O `better-sqlite3` entra em `asarUnpack`.
 
 **Schema** (ids `integer` autoincrement; datas de lançamento como texto `YYYY-MM-DD`; `created_at`/`updated_at` como texto ISO; valores em centavos `integer`):
 
@@ -139,7 +152,16 @@ Não cria contas automaticamente.
 - **Excluir conta** só é permitido sem lançamentos; caso contrário, retorna erro sugerindo arquivar.
 - **Categoria** do lançamento precisa ter o mesmo `kind` do lançamento (validado no service).
 
-### Contrato de IPC (`src/shared/api.ts`)
+### Contrato de operações (`src/shared/api.ts`)
+
+Cada operação é declarada uma vez, com:
+
+- `description`: frase em português sobre o que a operação faz, escrita para ser lida por uma IA. Exemplo: "Cria um lançamento de receita ou despesa numa conta. Valores em centavos."
+- `input`: schema zod, com `.describe()` nos campos que não forem óbvios (por exemplo, `amountCents`: "valor em centavos, sempre positivo; o tipo define se soma ou subtrai").
+- `destructive`: `true` para `accounts.delete` e `transactions.delete`.
+- o tipo de saída (TypeScript).
+
+`core/handlers.ts` precisa ter um handler para cada operação. O TypeScript acusa falta ou sobra. Hoje só o IPC consome isso; na etapa 3, o MCP e a CLI vão gerar ferramentas e comandos a partir dessa mesma lista (o zod 4 converte o `input` em JSON Schema com `z.toJSONSchema`).
 
 | Operação                  | Entrada                                                                          | Saída                                                                                  |
 | ------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -156,7 +178,11 @@ Não cria contas automaticamente.
 | `transactions.delete`     | `{ id }`                                                                         | `void`                                                                                 |
 | `summary.month`           | `{ month, accountId? }`                                                          | `{ incomeCents, expenseCents, resultCents, totalBalanceCents, projectedBalanceCents }` |
 
-**Erros:** o handler captura exceções e devolve `{ ok: false, error: { code, message } }`. O wrapper do preload transforma isso em exceção no renderer, para o TanStack Query tratar. Códigos: `VALIDATION`, `NOT_FOUND`, `CONFLICT`. Mensagens em português, prontas para exibir.
+**Erros:** `core/invoke.ts` captura exceções e devolve `{ ok: false, error: { code, message } }`. O wrapper do preload transforma isso em exceção no renderer, para o TanStack Query tratar. Códigos: `VALIDATION`, `NOT_FOUND`, `CONFLICT`. Mensagens em português, prontas para exibir (e para a IA ler, na etapa 3).
+
+### Mudanças feitas por fora
+
+`core/watch.ts` consulta `PRAGMA data_version` a cada ~1 s. Esse valor só muda quando **outra conexão** grava no banco. Quando muda, o main envia o evento `data:changed` ao renderer. O preload expõe `window.api.onDataChanged(cb)` (fora da lista de operações, só leitura), e o renderer invalida todas as queries. As mudanças feitas pela própria tela continuam invalidando as queries diretamente, sem esperar o evento.
 
 ### Interface
 
@@ -200,14 +226,41 @@ Após cada mutação, invalidar as queries `accounts`, `transactions` e `summary
 - **Services:** criar, listar, editar e excluir contas e lançamentos; cálculo dos saldos atual e previsto e do resumo do mês, incluindo lançamentos não pagos, futuros e de contas arquivadas; exclusão bloqueada de conta com lançamentos; validação do `kind` da categoria; seed de categorias idempotente.
 - **money.ts:** formatação pt-BR, parse de dígitos, valores negativos, valores grandes e zero.
 - **Contas arquivadas:** fora do saldo total e do previsto; dentro do resumo do mês; criação de lançamento rejeitada; edição mantendo a mesma conta arquivada aceita.
-- **IPC:** um teste do `register.ts` com um `ipcMain` falso, cobrindo entrada inválida (`VALIDATION`) e sucesso.
-- Cada teste usa um banco `:memory:` novo com as migrações aplicadas.
+- **invoke:** entrada inválida (`VALIDATION`), operação inexistente, erro de regra (`CONFLICT`/`NOT_FOUND`) e sucesso, sem Electron.
+- **Contrato:** toda operação tem `description` não vazia e o `input` converte para JSON Schema sem erro.
+- **watch:** com duas conexões no mesmo arquivo temporário, uma escrita pela segunda conexão dispara o aviso na primeira; escrita pela própria conexão não dispara.
+- **Núcleo sem Electron:** nenhum arquivo em `src/core/` importa `electron`.
+- Cada teste usa um banco `:memory:` novo com as migrações aplicadas (exceto o do watch, que usa arquivo temporário).
 
 ### Critérios de aceite
 
 - `npm run typecheck`, `npm run lint` e `npm test` passam.
 - `npm run dev` abre o app; é possível criar uma conta, lançar receitas e despesas, marcar como pago, trocar de mês e ver os saldos e totais corretos; os dados continuam lá depois de fechar e reabrir o app.
 - `npm run build:unpack` gera um app que abre, cria o banco e aplica as migrações fora do modo dev.
+
+## Próximas etapas
+
+Registradas aqui para orientar a etapa 1. Cada uma terá design curto próprio antes de ser implementada.
+
+### Etapa 2: backup e restauração
+
+- **Backup:** um único `.zip` (lib `fflate`, JS puro) com uma cópia consistente do banco (`db.backup()` do better-sqlite3, segura com o app aberto) e um `manifest.json` (versão do app, versão do schema, data). Nome padrão: `mutumcash-backup-AAAA-MM-DD-HHmm.zip`, salvo onde o usuário escolher.
+- **Restauração:** o usuário escolhe o `.zip`.
+  - O app recusa backup de versão de schema mais nova que a sua; backup mais antigo é aceito e migrado.
+  - Antes de substituir os dados, grava automaticamente um backup de segurança dos dados atuais.
+  - Fecha o banco, troca o arquivo, reabre, aplica as migrações e atualiza a tela.
+- Anexos futuros entram no mesmo zip.
+- Backup vira uma operação do núcleo (disponível para a IA). Restauração **não** é exposta à IA.
+
+### Etapa 3: operar o app por IA (MCP + CLI)
+
+Um único servidor MCP, gerado a partir do contrato (SDK oficial `@modelcontextprotocol/sdk`), com cada operação virando uma ferramenta (`description`, JSON Schema do `input`, `destructiveHint` quando `destructive`). Dois transportes e uma CLI:
+
+1. **stdio:** `MutumCash --mcp` roda o app sem janela e fala MCP pelo stdin/stdout. Funciona com o app aberto ou fechado. Atende Claude Desktop, Claude Code, Codex CLI, Cursor, VS Code, Gemini CLI, LM Studio, Jan etc. Usa o próprio binário, por isso funciona com o fuse `runAsNode: false`.
+2. **HTTP local (Streamable HTTP):** ligado por uma opção nas configurações do app, escuta só em `127.0.0.1`, exige token gerado pelo app e mostra a URL e o token para copiar. Atende clientes que só aceitam URL, como o Open WebUI (sobre Ollama).
+3. **CLI:** `MutumCash --cli <operação> --json '{...}'` (ou flags geradas do schema), para scripts e agentes de terminal.
+
+Limite conhecido: o ChatGPT (app/web) só aceita servidores MCP acessíveis pela internet. Não haverá suporte oficial a túnel, por se tratar de dados financeiros; o Codex CLI é a alternativa local da OpenAI.
 
 ## Deixado para quem implementar
 
