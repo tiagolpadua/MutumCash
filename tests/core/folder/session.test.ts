@@ -587,4 +587,110 @@ describe('FolderSession', () => {
       expect(session.db.$client.open).toBe(false);
     },
   );
+
+  test('resolveConflict useFolder rejects when folder db SHA-256 mismatches manifest', async () => {
+    const { folder, deps } = await createAndOpen();
+    const onExternalChange = vi.fn<() => void>();
+    const spy = makePublishSpy();
+    const session = new FolderSession(folder, deps, {
+      onExternalChange,
+      publishFn: spy.fn,
+    });
+    sessions.push(session);
+
+    // Bump manifest with a different sha256 without updating mutumcash.db (partial sync)
+    const manifestRes = await readManifest(folderDir);
+    if (manifestRes.kind !== 'ok') throw new Error('expected manifest');
+    await writeManifest(folderDir, {
+      ...manifestRes.manifest,
+      revision: 2,
+      sha256: 'f'.repeat(64),
+      publishedAt: '2026-12-09T12:07:00.000Z',
+      publishedBy: {
+        machineId: '22222222-2222-4222-8222-222222222222',
+        machineName: 'LaptopB',
+      },
+    });
+
+    session.db
+      .insert(accounts)
+      .values({ name: 'LocalData', type: 'wallet', initialBalanceMinor: 111 })
+      .run();
+    session.markChanged();
+    await vi.advanceTimersByTimeAsync(PUBLISH_DEBOUNCE_MS);
+    await spy.waitForCallCount(1);
+    expect(session.status.state).toBe('conflict');
+
+    await expect(session.resolveConflict('useFolder')).rejects.toThrow(
+      /SHA-256 mismatch/i,
+    );
+    expect(session.db.$client.open).toBe(true);
+    expect(
+      session.db
+        .select()
+        .from(accounts)
+        .all()
+        .map((a) => a.name),
+    ).toEqual(['LocalData']);
+    expect(session.status.state).toBe('conflict');
+    expect(onExternalChange).not.toHaveBeenCalled();
+  });
+
+  test('close() while resolveConflict useFolder is in flight leaks no db or watcher timer', async () => {
+    const { folder, deps } = await createAndOpen();
+    const onExternalChange = vi.fn<() => void>();
+    const spy = makePublishSpy();
+    const session = new FolderSession(folder, deps, {
+      onExternalChange,
+      publishFn: spy.fn,
+    });
+    sessions.push(session);
+
+    const otherDbPath = join(root, 'other-race.db');
+    const otherDb = openDb(otherDbPath, 'drizzle');
+    otherDb
+      .insert(accounts)
+      .values({
+        name: 'FromOtherMac',
+        type: 'checking',
+        initialBalanceMinor: 777,
+      })
+      .run();
+    const folderDbSnap = join(root, 'other-race-snap.db');
+    const newSha = await snapshotDb(otherDb, folderDbSnap);
+    otherDb.$client.close();
+
+    await copyFileAtomic(folderDbSnap, join(folderDir, DB_FILE));
+    const manifestRes = await readManifest(folderDir);
+    if (manifestRes.kind !== 'ok') throw new Error('expected manifest');
+    await writeManifest(folderDir, {
+      ...manifestRes.manifest,
+      revision: 2,
+      publishedAt: '2026-12-09T12:07:00.000Z',
+      publishedBy: {
+        machineId: '22222222-2222-4222-8222-222222222222',
+        machineName: 'LaptopB',
+      },
+      sha256: newSha,
+    });
+
+    session.db
+      .insert(accounts)
+      .values({ name: 'LocalLoser', type: 'wallet', initialBalanceMinor: 111 })
+      .run();
+    session.markChanged();
+    await vi.advanceTimersByTimeAsync(PUBLISH_DEBOUNCE_MS);
+    await spy.waitForCallCount(1);
+    expect(session.status.state).toBe('conflict');
+
+    // Start resolveConflict and immediately call close() while it is mid-flight
+    const resolvePromise = session.resolveConflict('useFolder');
+    const closePromise = session.close();
+
+    await Promise.all([resolvePromise, closePromise]);
+
+    expect(session.db.$client.open).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(onExternalChange).not.toHaveBeenCalled();
+  });
 });

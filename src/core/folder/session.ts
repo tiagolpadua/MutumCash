@@ -12,7 +12,7 @@ import {
   RETRY_BASE_MS,
   RETRY_MAX_MS,
 } from './constants';
-import { copyFileAtomic, exists } from './fsutil';
+import { copyFileAtomic, exists, sha256File } from './fsutil';
 import { readManifest, removeLock, writeLock } from './manifest';
 import { backupConflictLoser, publish } from './publish';
 import { snapshotDb } from './snapshot';
@@ -47,6 +47,7 @@ export class FolderSession {
   private retryDelayMs = RETRY_BASE_MS;
 
   private inFlightPublish: Promise<PublishResult> | null = null;
+  private inFlightResolve: Promise<void> | null = null;
   private stopWatchFn: (() => void) | null = null;
   private closed = false;
   private disposed = false;
@@ -111,15 +112,33 @@ export class FolderSession {
   }
 
   /** Resolve a runtime publish conflict by keeping local data or reloading the folder DB. */
-  async resolveConflict(choice: 'useFolder' | 'keepMine'): Promise<void> {
+  resolveConflict(choice: 'useFolder' | 'keepMine'): Promise<void> {
     if (this.closed) {
-      return;
+      return Promise.resolve();
     }
+    if (this.inFlightResolve) {
+      return this.inFlightResolve;
+    }
+    const pending = this.doResolveConflict(choice).finally(() => {
+      if (this.inFlightResolve === pending) {
+        this.inFlightResolve = null;
+      }
+    });
+    this.inFlightResolve = pending;
+    return pending;
+  }
+
+  private async doResolveConflict(
+    choice: 'useFolder' | 'keepMine',
+  ): Promise<void> {
     this.clearTimer('debounce');
     this.clearTimer('retry');
 
     if (this.inFlightPublish) {
       await this.inFlightPublish;
+    }
+    if (this.closed) {
+      return;
     }
 
     if (choice === 'useFolder') {
@@ -201,6 +220,27 @@ export class FolderSession {
     }
     const manifest = manifestRes.manifest;
 
+    const folderDbPath = join(this.folder.path, DB_FILE);
+    let actualSha: string;
+    try {
+      actualSha = await sha256File(folderDbPath);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+        throw new Error(`Cannot use folder: ${DB_FILE} is missing`, {
+          cause: err,
+        });
+      }
+      throw err;
+    }
+    if (actualSha !== manifest.sha256) {
+      throw new Error(
+        `Cannot use folder: ${DB_FILE} SHA-256 mismatch (folder may still be syncing)`,
+      );
+    }
+    if (this.closed) {
+      return;
+    }
+
     const snapPath = join(this.folder.cacheDir, 'snapshot.db');
     await rm(snapPath, { force: true });
     try {
@@ -214,6 +254,9 @@ export class FolderSession {
     } finally {
       await rm(snapPath, { force: true }).catch(() => {});
     }
+    if (this.closed) {
+      return;
+    }
 
     this.stopWatch();
     if (this.currentDb.$client.open) {
@@ -223,7 +266,10 @@ export class FolderSession {
     const workDbPath = join(this.folder.cacheDir, 'work.db');
     await rm(`${workDbPath}-wal`, { force: true });
     await rm(`${workDbPath}-shm`, { force: true });
-    await copyFileAtomic(join(this.folder.path, DB_FILE), workDbPath);
+    await copyFileAtomic(folderDbPath, workDbPath);
+    if (this.closed) {
+      return;
+    }
 
     const newDb = openDb(workDbPath, this.deps.migrationsFolder);
     this.currentDb = newDb;
@@ -237,6 +283,9 @@ export class FolderSession {
       baseRevision: manifest.revision,
       baseSha256: manifest.sha256,
     });
+    if (this.closed) {
+      return;
+    }
 
     this.retryDelayMs = RETRY_BASE_MS;
     this.setStatus({ state: 'saved', at: manifest.publishedAt });
@@ -285,6 +334,9 @@ export class FolderSession {
       });
     }
 
+    if (this.closed) {
+      return;
+    }
     await this.publishNow();
   }
 
@@ -295,11 +347,21 @@ export class FolderSession {
     this.clearTimer('heartbeat');
     this.stopWatch();
 
+    const finishWork = async (): Promise<PublishResult> => {
+      if (this.inFlightResolve) {
+        await this.inFlightResolve.catch(() => {});
+      }
+      if (!this.currentDb.$client.open) {
+        return { kind: 'error', error: new Error('Database closed') };
+      }
+      return this.publishNow();
+    };
+
     let published = false;
     let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
     try {
       const result = await Promise.race<PublishResult | 'timeout'>([
-        this.publishNow(),
+        finishWork(),
         new Promise<'timeout'>((resolve) => {
           timeoutHandle = setTimeout(() => resolve('timeout'), timeoutMs);
         }),
