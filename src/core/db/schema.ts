@@ -10,6 +10,8 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
+// Money columns keep their legacy SQL names (*_cents) to avoid a migration; the
+// TS properties are *Minor (minor units of the configured currency).
 const nowIso = sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`;
 
 const timestamps = {
@@ -23,7 +25,7 @@ export const accounts = sqliteTable('accounts', {
   type: text('type', {
     enum: ['checking', 'savings', 'wallet', 'investment', 'other'],
   }).notNull(),
-  initialBalanceCents: integer('initial_balance_cents').notNull().default(0),
+  initialBalanceMinor: integer('initial_balance_cents').notNull().default(0),
   color: text('color'),
   archived: integer('archived', { mode: 'boolean' }).notNull().default(false),
   ...timestamps,
@@ -44,7 +46,7 @@ export const categories = sqliteTable('categories', {
 export const creditCards = sqliteTable('credit_cards', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   name: text('name').notNull(),
-  limitCents: integer('limit_cents').notNull(),
+  limitMinor: integer('limit_cents').notNull(),
   closingDay: integer('closing_day').notNull(),
   dueDay: integer('due_day').notNull(),
   paymentAccountId: integer('payment_account_id').references(() => accounts.id),
@@ -86,7 +88,7 @@ export const transactions = sqliteTable(
     id: integer('id').primaryKey({ autoIncrement: true }),
     kind: text('kind', { enum: ['income', 'expense'] }).notNull(),
     description: text('description').notNull(),
-    amountCents: integer('amount_cents').notNull(),
+    amountMinor: integer('amount_cents').notNull(),
     date: text('date').notNull(),
     paid: integer('paid', { mode: 'boolean' }).notNull().default(false),
     accountId: integer('account_id').references(() => accounts.id),
@@ -105,7 +107,7 @@ export const transactions = sqliteTable(
       'transactions_account_xor_invoice',
       sql`(${t.accountId} IS NULL) <> (${t.invoiceId} IS NULL)`,
     ),
-    check('transactions_amount_positive', sql`${t.amountCents} > 0`),
+    check('transactions_amount_positive', sql`${t.amountMinor} > 0`),
     index('transactions_account_date_idx').on(t.accountId, t.date),
     index('transactions_date_idx').on(t.date),
   ],
@@ -119,7 +121,7 @@ export const budgets = sqliteTable(
       .notNull()
       .references(() => categories.id),
     month: text('month').notNull(),
-    limitCents: integer('limit_cents').notNull(),
+    limitMinor: integer('limit_cents').notNull(),
     ...timestamps,
   },
   (t) => [

@@ -42,7 +42,7 @@ export function AccountForm({
     defaultValues: {
       name: account?.name ?? '',
       type: account?.type ?? 'checking',
-      initialBalanceCents: account?.initialBalanceCents ?? 0,
+      initialBalanceMinor: account?.initialBalanceMinor ?? 0,
     },
   });
 
@@ -68,8 +68,8 @@ export function AccountForm({
     const changes: Partial<FormValues> = {};
     if (values.name.trim() !== account.name) changes.name = values.name;
     if (values.type !== account.type) changes.type = values.type;
-    if (values.initialBalanceCents !== account.initialBalanceCents) {
-      changes.initialBalanceCents = values.initialBalanceCents;
+    if (values.initialBalanceMinor !== account.initialBalanceMinor) {
+      changes.initialBalanceMinor = values.initialBalanceMinor;
     }
     if (Object.keys(changes).length === 0) {
       onDone();
@@ -120,7 +120,7 @@ export function AccountForm({
         <Label htmlFor="account-balance">Saldo inicial</Label>
         <Controller
           control={control}
-          name="initialBalanceCents"
+          name="initialBalanceMinor"
           render={({ field }) => (
             <MoneyInput
               id="account-balance"
@@ -130,9 +130,9 @@ export function AccountForm({
             />
           )}
         />
-        {errors.initialBalanceCents && (
+        {errors.initialBalanceMinor && (
           <p className="text-sm text-destructive">
-            {errors.initialBalanceCents.message}
+            {errors.initialBalanceMinor.message}
           </p>
         )}
       </div>

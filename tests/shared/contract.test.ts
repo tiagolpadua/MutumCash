@@ -1,12 +1,12 @@
 import { describe, expect, expectTypeOf, test } from 'vitest';
 import { z } from 'zod';
 import { api, type OpName, type OpOutput } from '@shared/api';
-import { MAX_CENTS } from '@shared/money';
+import { MAX_MINOR } from '@shared/money';
 
 const validTx = {
   kind: 'expense',
   description: 'Mercado',
-  amountCents: 1500,
+  amountMinor: 1500,
   date: '2026-12-08',
   paid: true,
   accountId: 1,
@@ -51,28 +51,28 @@ describe('contrato de operações', () => {
     ['transactions.list', { month: '2026-13' }],
     ['transactions.create', { ...validTx, date: '2026-02-30' }],
     ['transactions.create', { ...validTx, description: '   ' }],
-    ['transactions.create', { ...validTx, amountCents: 0 }],
-    ['transactions.create', { ...validTx, amountCents: -5 }],
-    ['transactions.create', { ...validTx, amountCents: 1.5 }],
-    ['transactions.create', { ...validTx, amountCents: MAX_CENTS + 1 }],
+    ['transactions.create', { ...validTx, amountMinor: 0 }],
+    ['transactions.create', { ...validTx, amountMinor: -5 }],
+    ['transactions.create', { ...validTx, amountMinor: 1.5 }],
+    ['transactions.create', { ...validTx, amountMinor: MAX_MINOR + 1 }],
     [
       'accounts.create',
-      { name: '  ', type: 'checking', initialBalanceCents: 0 },
+      { name: '  ', type: 'checking', initialBalanceMinor: 0 },
     ],
-    ['accounts.create', { name: 'A', type: 'x', initialBalanceCents: 0 }],
+    ['accounts.create', { name: 'A', type: 'x', initialBalanceMinor: 0 }],
     [
       'accounts.create',
-      { name: 'A', type: 'checking', initialBalanceCents: 0, color: 'red' },
-    ],
-    [
-      'accounts.create',
-      { name: 'A', type: 'checking', initialBalanceCents: -MAX_CENTS - 1 },
+      { name: 'A', type: 'checking', initialBalanceMinor: 0, color: 'red' },
     ],
     [
       'accounts.create',
-      { name: 'A', type: 'checking', initialBalanceCents: MAX_CENTS + 1 },
+      { name: 'A', type: 'checking', initialBalanceMinor: -MAX_MINOR - 1 },
     ],
-    ['transactions.update', { id: 1, amountCents: 0 }],
+    [
+      'accounts.create',
+      { name: 'A', type: 'checking', initialBalanceMinor: MAX_MINOR + 1 },
+    ],
+    ['transactions.update', { id: 1, amountMinor: 0 }],
     ['transactions.update', { id: 1, date: '2026-02-30' }],
     ['accounts.delete', { id: 0 }],
     ['summary.month', { month: '26-1' }],
@@ -85,7 +85,7 @@ describe('contrato de operações', () => {
       parse('accounts.create', {
         name: 'Conta',
         type: 'checking',
-        initialBalanceCents: -5000,
+        initialBalanceMinor: -5000,
       }).success,
     ).toBe(true);
   });

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  amountCentsSchema,
+  amountMinorSchema,
   idSchema,
   isoDateSchema,
   nonEmptyText,
@@ -16,8 +16,8 @@ export const transactionCreateSchema = z.object({
     'income (adds to the balance) or expense (subtracts from it)',
   ),
   description: nonEmptyText(200).describe('transaction description'),
-  amountCents: amountCentsSchema.describe(
-    'amount in cents, always positive; the kind decides whether it adds or subtracts',
+  amountMinor: amountMinorSchema.describe(
+    'amount in minor units of the configured currency, always positive; the kind decides whether it adds or subtracts',
   ),
   date: isoDateSchema.describe('transaction date, format YYYY-MM-DD'),
   paid: z
@@ -47,7 +47,7 @@ export interface Transaction {
   id: number;
   kind: TransactionKind;
   description: string;
-  amountCents: number;
+  amountMinor: number;
   date: string;
   paid: boolean;
   accountId: number | null;
@@ -74,9 +74,9 @@ export interface Category {
 }
 
 export interface MonthSummary {
-  incomeCents: number;
-  expenseCents: number;
-  resultCents: number;
-  totalBalanceCents: number;
-  projectedBalanceCents: number;
+  incomeMinor: number;
+  expenseMinor: number;
+  resultMinor: number;
+  totalBalanceMinor: number;
+  projectedBalanceMinor: number;
 }

@@ -2,7 +2,6 @@ import { MoreHorizontal, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import type { Account, AccountWithBalance } from '@shared/schemas/account';
-import { formatCents } from '@shared/money';
 import { AccountForm } from '@renderer/components/AccountForm';
 import { ConfirmDialog } from '@renderer/components/ConfirmDialog';
 import { Badge } from '@renderer/components/ui/badge';
@@ -32,7 +31,7 @@ import {
   TableRow,
 } from '@renderer/components/ui/table';
 import { useAccounts, useApiMutation } from '@renderer/lib/api';
-import { accountTypeLabel } from '@renderer/lib/format';
+import { accountTypeLabel, formatAmount } from '@renderer/lib/format';
 import { cn } from '@renderer/lib/utils';
 
 type FormState =
@@ -111,10 +110,10 @@ export function AccountsRoute(): React.JSX.Element {
                 <TableCell
                   className={cn(
                     'text-right tabular-nums',
-                    account.currentBalanceCents < 0 && 'text-destructive',
+                    account.currentBalanceMinor < 0 && 'text-destructive',
                   )}
                 >
-                  {formatCents(account.currentBalanceCents)}
+                  {formatAmount(account.currentBalanceMinor)}
                 </TableCell>
                 <TableCell>
                   <DropdownMenu modal={false}>

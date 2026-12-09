@@ -18,9 +18,9 @@ function Harness({
     <MoneyInput
       value={value}
       allowNegative={allowNegative}
-      onChange={(cents) => {
-        last = cents;
-        setValue(cents);
+      onChange={(minor) => {
+        last = minor;
+        setValue(minor);
       }}
     />
   );

@@ -63,7 +63,7 @@ test('limite de tamanho informa max', () => {
     invoke(db, 'accounts.create', {
       name: 'x'.repeat(81),
       type: 'checking',
-      initialBalanceCents: 0,
+      initialBalanceMinor: 0,
     }),
   ).toMatchObject({
     error: {

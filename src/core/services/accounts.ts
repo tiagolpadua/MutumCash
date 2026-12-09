@@ -6,13 +6,13 @@ import type { OpParsed } from '@shared/api';
 import type { Account, AccountWithBalance } from '@shared/schemas/account';
 
 /** Soma com sinal: receita soma, despesa subtrai. Reutilizada pela Task 6. */
-export const signedSumSql = sql<number>`sum(case when ${transactions.kind} = 'income' then ${transactions.amountCents} else -${transactions.amountCents} end)`;
+export const signedSumSql = sql<number>`sum(case when ${transactions.kind} = 'income' then ${transactions.amountMinor} else -${transactions.amountMinor} end)`;
 
 const accountColumns = {
   id: accounts.id,
   name: accounts.name,
   type: accounts.type,
-  initialBalanceCents: accounts.initialBalanceCents,
+  initialBalanceMinor: accounts.initialBalanceMinor,
   color: accounts.color,
   archived: accounts.archived,
   createdAt: accounts.createdAt,
@@ -48,7 +48,7 @@ export function listAccounts(
   const q = db
     .select({
       ...accountColumns,
-      currentBalanceCents: sql<number>`${accounts.initialBalanceCents} + coalesce(${paidSum.total}, 0)`,
+      currentBalanceMinor: sql<number>`${accounts.initialBalanceMinor} + coalesce(${paidSum.total}, 0)`,
     })
     .from(accounts)
     .leftJoin(paidSum, eq(paidSum.accountId, accounts.id));
@@ -66,7 +66,7 @@ export function createAccount(
     .values({
       name: input.name,
       type: input.type,
-      initialBalanceCents: input.initialBalanceCents,
+      initialBalanceMinor: input.initialBalanceMinor,
       color: input.color ?? null,
     })
     .returning(accountColumns)

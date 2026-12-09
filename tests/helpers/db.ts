@@ -10,7 +10,7 @@ export function insertTx(
   p: {
     accountId: number;
     kind: 'income' | 'expense';
-    amountCents: number;
+    amountMinor: number;
     date: string;
     paid?: boolean;
     description?: string;
@@ -22,7 +22,7 @@ export function insertTx(
     .values({
       kind: p.kind,
       description: p.description ?? 'x',
-      amountCents: p.amountCents,
+      amountMinor: p.amountMinor,
       date: p.date,
       paid: p.paid ?? false,
       accountId: p.accountId,

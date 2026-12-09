@@ -35,7 +35,7 @@ const idInput = z.object({ id: idSchema });
 export const api = {
   'accounts.list': defineOp<AccountWithBalance[]>()({
     description:
-      'Lists accounts with the current balance of each (initial balance + paid income - paid expenses). Archived accounts only appear with includeArchived. Amounts in cents.',
+      'Lists accounts with the current balance of each (initial balance + paid income - paid expenses). Archived accounts only appear with includeArchived. Amounts in minor units of the configured currency.',
     input: z.object({
       includeArchived: z
         .boolean()
@@ -46,7 +46,7 @@ export const api = {
   }),
   'accounts.create': defineOp<Account>()({
     description:
-      'Creates an account (checking, savings, wallet, investment or other) with an initial balance in cents, which may be negative. Returns the created account.',
+      'Creates an account (checking, savings, wallet, investment or other) with an initial balance in minor units of the configured currency, which may be negative. Returns the created account.',
     input: accountCreateSchema,
     destructive: false,
   }),
@@ -83,7 +83,7 @@ export const api = {
   }),
   'transactions.list': defineOp<TransactionRow[]>()({
     description:
-      'Lists the transactions of a month, newest first, with the account and category names. Can filter by account. Amounts in cents.',
+      'Lists the transactions of a month, newest first, with the account and category names. Can filter by account. Amounts in minor units of the configured currency.',
     input: z.object({
       month: monthSchema.describe('month in the format YYYY-MM'),
       accountId: idSchema.optional().describe('filters by one account'),
@@ -92,7 +92,7 @@ export const api = {
   }),
   'transactions.create': defineOp<Transaction>()({
     description:
-      'Creates an income or expense transaction in an account. Amounts in cents, always positive. Returns the created transaction.',
+      'Creates an income or expense transaction in an account. Amounts in minor units of the configured currency, always positive. Returns the created transaction.',
     input: transactionCreateSchema,
     destructive: false,
   }),
@@ -115,7 +115,7 @@ export const api = {
   }),
   'summary.month': defineOp<MonthSummary>()({
     description:
-      'Summary of a month: income, expenses and result (income - expenses) for the month, plus the current total balance and the projected balance at the end of the month. Can filter by account. Amounts in cents.',
+      'Summary of a month: income, expenses and result (income - expenses) for the month, plus the current total balance and the projected balance at the end of the month. Can filter by account. Amounts in minor units of the configured currency.',
     input: z.object({
       month: monthSchema.describe('month in the format YYYY-MM'),
       accountId: idSchema

@@ -19,13 +19,13 @@ beforeEach(() => {
 });
 
 const acc = (name = 'A') =>
-  createAccount(db, { name, type: 'checking', initialBalanceCents: 0 });
+  createAccount(db, { name, type: 'checking', initialBalanceMinor: 0 });
 const cat = (kind: 'income' | 'expense', name = 'C') =>
   db.insert(categories).values({ name, kind }).returning().get();
 const base = (accountId: number, over = {}) => ({
   kind: 'expense' as const,
   description: 'Mercado',
-  amountCents: 1_000,
+  amountMinor: 1_000,
   date: '2026-12-05',
   paid: false,
   accountId,
@@ -163,8 +163,8 @@ describe('transactions', () => {
       .set({ updatedAt: '2000-01-01T00:00:00.000Z' })
       .where(eq(transactions.id, t.id))
       .run();
-    const r = updateTransaction(db, { id: t.id, amountCents: 5 });
-    expect(r.amountCents).toBe(5);
+    const r = updateTransaction(db, { id: t.id, amountMinor: 5 });
+    expect(r.amountMinor).toBe(5);
     expect(r.updatedAt > '2000-01-01T00:00:00.000Z').toBe(true);
   });
 

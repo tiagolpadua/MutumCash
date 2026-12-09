@@ -94,7 +94,7 @@ export function TransactionForm({
     defaultValues: {
       kind,
       description: transaction?.description ?? '',
-      amountCents: transaction?.amountCents ?? 0,
+      amountMinor: transaction?.amountMinor ?? 0,
       date: defaultDate,
       paid: transaction ? transaction.paid : defaultDate <= today,
       accountId: defaultAccountId,
@@ -138,8 +138,8 @@ export function TransactionForm({
     if (values.description.trim() !== transaction.description) {
       changes.description = values.description;
     }
-    if (values.amountCents !== transaction.amountCents) {
-      changes.amountCents = values.amountCents;
+    if (values.amountMinor !== transaction.amountMinor) {
+      changes.amountMinor = values.amountMinor;
     }
     if (values.date !== transaction.date) changes.date = values.date;
     if (values.paid !== transaction.paid) changes.paid = values.paid;
@@ -185,7 +185,7 @@ export function TransactionForm({
         <Label htmlFor="tx-amount">Valor</Label>
         <Controller
           control={control}
-          name="amountCents"
+          name="amountMinor"
           render={({ field }) => (
             <MoneyInput
               id="tx-amount"
@@ -194,9 +194,9 @@ export function TransactionForm({
             />
           )}
         />
-        {errors.amountCents && (
+        {errors.amountMinor && (
           <p className="text-sm text-destructive">
-            {errors.amountCents.message}
+            {errors.amountMinor.message}
           </p>
         )}
       </div>

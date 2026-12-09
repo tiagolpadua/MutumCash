@@ -10,7 +10,7 @@ let dir: string;
 let a: Db;
 let b: Db;
 const mk = (db: Db) =>
-  createAccount(db, { name: 'X', type: 'wallet', initialBalanceCents: 0 });
+  createAccount(db, { name: 'X', type: 'wallet', initialBalanceMinor: 0 });
 
 beforeEach(() => {
   vi.useFakeTimers();

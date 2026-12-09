@@ -12,7 +12,7 @@ const txColumns = {
   id: transactions.id,
   kind: transactions.kind,
   description: transactions.description,
-  amountCents: transactions.amountCents,
+  amountMinor: transactions.amountMinor,
   date: transactions.date,
   paid: transactions.paid,
   accountId: transactions.accountId,
@@ -88,7 +88,7 @@ export function createTransaction(
     .values({
       kind: input.kind,
       description: input.description,
-      amountCents: input.amountCents,
+      amountMinor: input.amountMinor,
       date: input.date,
       paid: input.paid,
       accountId: input.accountId,

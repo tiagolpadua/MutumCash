@@ -16,13 +16,13 @@ beforeEach(() => {
   db = createTestDb();
 });
 
-const mk = (initialBalanceCents = 0) =>
-  createAccount(db, { name: 'Nubank', type: 'checking', initialBalanceCents });
+const mk = (initialBalanceMinor = 0) =>
+  createAccount(db, { name: 'Nubank', type: 'checking', initialBalanceMinor });
 
 describe('accounts', () => {
   test('lista ordenada por nome sem diferenciar maiúsculas', () => {
     for (const name of ['banco', 'Zeta', 'Alfa', 'caixa']) {
-      createAccount(db, { name, type: 'checking', initialBalanceCents: 0 });
+      createAccount(db, { name, type: 'checking', initialBalanceMinor: 0 });
     }
     expect(listAccounts(db, {}).map((a) => a.name)).toEqual([
       'Alfa',
@@ -37,25 +37,25 @@ describe('accounts', () => {
     insertTx(db, {
       accountId: a.id,
       kind: 'income',
-      amountCents: 5_000,
+      amountMinor: 5_000,
       paid: true,
       date: '2026-12-01',
     });
     insertTx(db, {
       accountId: a.id,
       kind: 'expense',
-      amountCents: 2_000,
+      amountMinor: 2_000,
       paid: true,
       date: '2027-03-01',
     });
     insertTx(db, {
       accountId: a.id,
       kind: 'expense',
-      amountCents: 9_999,
+      amountMinor: 9_999,
       paid: false,
       date: '2026-12-02',
     });
-    expect(listAccounts(db, {})[0]?.currentBalanceCents).toBe(13_000);
+    expect(listAccounts(db, {})[0]?.currentBalanceMinor).toBe(13_000);
   });
 
   test('saldo inicial negativo', () => {
@@ -63,11 +63,11 @@ describe('accounts', () => {
     insertTx(db, {
       accountId: a.id,
       kind: 'income',
-      amountCents: 5_000,
+      amountMinor: 5_000,
       paid: true,
       date: '2026-12-01',
     });
-    expect(listAccounts(db, {})[0]?.currentBalanceCents).toBe(-5_000);
+    expect(listAccounts(db, {})[0]?.currentBalanceMinor).toBe(-5_000);
   });
 
   test('arquivadas ficam fora por padrão e aparecem com includeArchived', () => {
@@ -78,8 +78,8 @@ describe('accounts', () => {
   });
 
   test('lista ordenada por nome e retorna só campos do tipo', () => {
-    createAccount(db, { name: 'Z', type: 'wallet', initialBalanceCents: 0 });
-    createAccount(db, { name: 'A', type: 'wallet', initialBalanceCents: 0 });
+    createAccount(db, { name: 'Z', type: 'wallet', initialBalanceMinor: 0 });
+    createAccount(db, { name: 'A', type: 'wallet', initialBalanceMinor: 0 });
     const l = listAccounts(db, {});
     expect(l.map((x) => x.name)).toEqual(['A', 'Z']);
     expect(Object.keys(l[0] ?? {}).toSorted()).toEqual(
@@ -87,9 +87,9 @@ describe('accounts', () => {
         'archived',
         'color',
         'createdAt',
-        'currentBalanceCents',
+        'currentBalanceMinor',
         'id',
-        'initialBalanceCents',
+        'initialBalanceMinor',
         'name',
         'type',
         'updatedAt',
@@ -120,7 +120,7 @@ describe('accounts', () => {
     insertTx(db, {
       accountId: a.id,
       kind: 'income',
-      amountCents: 1,
+      amountMinor: 1,
       date: '2026-12-01',
     });
     expect(() => deleteAccount(db, { id: a.id })).toThrow(

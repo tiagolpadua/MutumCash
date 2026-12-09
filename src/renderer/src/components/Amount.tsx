@@ -1,14 +1,14 @@
-import { formatCents } from '@shared/money';
+import { formatAmount } from '@renderer/lib/format';
 import type { TransactionKind } from '@shared/schemas/transaction';
 import { cn } from '@renderer/lib/utils';
 
 export function Amount({
   kind,
-  cents,
+  minor,
   className,
 }: {
   kind: TransactionKind;
-  cents: number;
+  minor: number;
   className?: string;
 }): React.JSX.Element {
   const income = kind === 'income';
@@ -23,7 +23,7 @@ export function Amount({
       )}
     >
       {income ? '+' : '−'}
-      {formatCents(cents)}
+      {formatAmount(minor)}
     </span>
   );
 }

@@ -23,8 +23,8 @@ export function monthSummary(
 
   const flow = db
     .select({
-      income: sql<number>`coalesce(sum(case when ${transactions.kind} = 'income' then ${transactions.amountCents} end), 0)`,
-      expense: sql<number>`coalesce(sum(case when ${transactions.kind} = 'expense' then ${transactions.amountCents} end), 0)`,
+      income: sql<number>`coalesce(sum(case when ${transactions.kind} = 'income' then ${transactions.amountMinor} end), 0)`,
+      expense: sql<number>`coalesce(sum(case when ${transactions.kind} = 'expense' then ${transactions.amountMinor} end), 0)`,
     })
     .from(transactions)
     .where(
@@ -34,13 +34,13 @@ export function monthSummary(
 
   const initial = db
     .select({
-      total: sql<number>`coalesce(sum(${accounts.initialBalanceCents}), 0)`,
+      total: sql<number>`coalesce(sum(${accounts.initialBalanceMinor}), 0)`,
     })
     .from(accounts)
     .where(accountScope)
     .get()!;
 
-  const signed = sql`case when ${transactions.kind} = 'income' then ${transactions.amountCents} else -${transactions.amountCents} end`;
+  const signed = sql`case when ${transactions.kind} = 'income' then ${transactions.amountMinor} else -${transactions.amountMinor} end`;
   const balances = db
     .select({
       paid: sql<number>`coalesce(sum(case when ${transactions.paid} = 1 then ${signed} end), 0)`,
@@ -52,10 +52,10 @@ export function monthSummary(
     .get()!;
 
   return {
-    incomeCents: flow.income,
-    expenseCents: flow.expense,
-    resultCents: flow.income - flow.expense,
-    totalBalanceCents: initial.total + balances.paid,
-    projectedBalanceCents: initial.total + balances.projected,
+    incomeMinor: flow.income,
+    expenseMinor: flow.expense,
+    resultMinor: flow.income - flow.expense,
+    totalBalanceMinor: initial.total + balances.paid,
+    projectedBalanceMinor: initial.total + balances.projected,
   };
 }

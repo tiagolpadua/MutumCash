@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { isValidISODate, isValidMonth } from '../dates';
-import { MAX_CENTS } from '../money';
+import { MAX_MINOR } from '../money';
 
 export const idSchema = z
   .number({ error: 'validation.invalidId' })
@@ -22,14 +22,14 @@ export const nonEmptyText = (max: number) =>
     .min(1, 'validation.required')
     .max(max, 'validation.tooLong');
 
-export const amountCentsSchema = z
+export const amountMinorSchema = z
   .number({ error: 'validation.invalidAmount' })
   .int('validation.invalidAmount')
   .min(1, 'validation.invalidAmount')
-  .max(MAX_CENTS, 'validation.amountRange');
+  .max(MAX_MINOR, 'validation.amountRange');
 
-export const balanceCentsSchema = z
+export const balanceMinorSchema = z
   .number({ error: 'validation.invalidAmount' })
   .int('validation.invalidAmount')
-  .min(-MAX_CENTS, 'validation.amountRange')
-  .max(MAX_CENTS, 'validation.amountRange');
+  .min(-MAX_MINOR, 'validation.amountRange')
+  .max(MAX_MINOR, 'validation.amountRange');

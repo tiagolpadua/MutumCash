@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
-import { digitsToCents, formatCents } from '@shared/money';
+import { digitsToMinor } from '@shared/money';
+import { formatAmount } from '@renderer/lib/format';
 import { Button } from '@renderer/components/ui/button';
 import { Input } from '@renderer/components/ui/input';
 import { cn } from '@renderer/lib/utils';
 
 interface MoneyInputProps {
   value: number;
-  onChange: (cents: number) => void;
+  onChange: (minor: number) => void;
   allowNegative?: boolean;
   id?: string;
   className?: string;
@@ -30,7 +31,7 @@ export function MoneyInput({
   if (value !== 0 && armed !== value < 0) setArmed(value < 0);
   const negative = allowNegative && armed;
   const display =
-    negative && value === 0 ? `-${formatCents(0)}` : formatCents(value);
+    negative && value === 0 ? `-${formatAmount(0)}` : formatAmount(value);
 
   return (
     <div className="flex items-center gap-2">
@@ -46,7 +47,7 @@ export function MoneyInput({
         )}
         value={display}
         onChange={(e) => {
-          onChange(digitsToCents(e.target.value, negative));
+          onChange(digitsToMinor(e.target.value, { negative }));
           moveCaretToEnd(e.target);
         }}
         onKeyDown={(e) => {

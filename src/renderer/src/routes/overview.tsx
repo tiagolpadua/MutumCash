@@ -1,7 +1,6 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { formatCents } from '@shared/money';
 import { AccountForm } from '@renderer/components/AccountForm';
 import { Amount } from '@renderer/components/Amount';
 import { Button } from '@renderer/components/ui/button';
@@ -25,7 +24,7 @@ import {
   useMonthSummary,
   useTransactions,
 } from '@renderer/lib/api';
-import { formatDateBR } from '@renderer/lib/format';
+import { formatAmount, formatDateBR } from '@renderer/lib/format';
 import { cn } from '@renderer/lib/utils';
 import { useUiStore } from '@renderer/stores/ui';
 
@@ -81,18 +80,18 @@ export function OverviewRoute(): React.JSX.Element {
               <>
                 <SummaryCard
                   title="Receitas"
-                  cents={summary.incomeCents}
+                  minor={summary.incomeMinor}
                   className={GREEN}
                 />
                 <SummaryCard
                   title="Despesas"
-                  cents={summary.expenseCents}
+                  minor={summary.expenseMinor}
                   className={RED}
                 />
                 <SummaryCard
                   title="Resultado"
-                  cents={summary.resultCents}
-                  className={summary.resultCents < 0 ? RED : GREEN}
+                  minor={summary.resultMinor}
+                  className={summary.resultMinor < 0 ? RED : GREEN}
                 />
               </>
             )}
@@ -106,19 +105,19 @@ export function OverviewRoute(): React.JSX.Element {
               <span
                 className={cn(
                   'tabular-nums',
-                  summary.totalBalanceCents < 0 && RED,
+                  summary.totalBalanceMinor < 0 && RED,
                 )}
               >
-                {formatCents(summary.totalBalanceCents)}
+                {formatAmount(summary.totalBalanceMinor)}
               </span>{' '}
               · Previsto ao fim do mês{' '}
               <span
                 className={cn(
                   'tabular-nums',
-                  summary.projectedBalanceCents < 0 && RED,
+                  summary.projectedBalanceMinor < 0 && RED,
                 )}
               >
-                {formatCents(summary.projectedBalanceCents)}
+                {formatAmount(summary.projectedBalanceMinor)}
               </span>
             </p>
           )}
@@ -148,10 +147,10 @@ export function OverviewRoute(): React.JSX.Element {
                         <span
                           className={cn(
                             'tabular-nums',
-                            a.currentBalanceCents < 0 && RED,
+                            a.currentBalanceMinor < 0 && RED,
                           )}
                         >
-                          {formatCents(a.currentBalanceCents)}
+                          {formatAmount(a.currentBalanceMinor)}
                         </span>
                       </li>
                     ))}
@@ -193,7 +192,7 @@ export function OverviewRoute(): React.JSX.Element {
                               {formatDateBR(t.date)}
                             </p>
                           </div>
-                          <Amount kind={t.kind} cents={t.amountCents} />
+                          <Amount kind={t.kind} minor={t.amountMinor} />
                         </div>
                       </li>
                     ))}
@@ -222,11 +221,11 @@ export function OverviewRoute(): React.JSX.Element {
 
 function SummaryCard({
   title,
-  cents,
+  minor,
   className,
 }: {
   title: string;
-  cents: number;
+  minor: number;
   className: string;
 }): React.JSX.Element {
   return (
@@ -238,7 +237,7 @@ function SummaryCard({
       </CardHeader>
       <CardContent>
         <p className={cn('text-2xl font-semibold tabular-nums', className)}>
-          {formatCents(cents)}
+          {formatAmount(minor)}
         </p>
       </CardContent>
     </Card>

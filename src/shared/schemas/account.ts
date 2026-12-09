@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { balanceCentsSchema, idSchema, nonEmptyText } from './common';
+import { balanceMinorSchema, idSchema, nonEmptyText } from './common';
 
 export const accountTypeSchema = z.enum(
   ['checking', 'savings', 'wallet', 'investment', 'other'],
@@ -16,8 +16,8 @@ const accountFields = {
   type: accountTypeSchema.describe(
     'type: checking, savings, wallet, investment or other',
   ),
-  initialBalanceCents: balanceCentsSchema.describe(
-    'initial balance in cents; may be negative (overdraft)',
+  initialBalanceMinor: balanceMinorSchema.describe(
+    'initial balance in minor units of the configured currency; may be negative (overdraft)',
   ),
   color: colorSchema.optional().describe('optional color as hex #RRGGBB'),
 };
@@ -33,7 +33,7 @@ export interface Account {
   id: number;
   name: string;
   type: AccountType;
-  initialBalanceCents: number;
+  initialBalanceMinor: number;
   color: string | null;
   archived: boolean;
   createdAt: string;
@@ -41,5 +41,5 @@ export interface Account {
 }
 
 export interface AccountWithBalance extends Account {
-  currentBalanceCents: number;
+  currentBalanceMinor: number;
 }

@@ -2,7 +2,6 @@ import { tableFeatures, useTable, type ColumnDef } from '@tanstack/react-table';
 import { MoreHorizontal, Plus } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { formatCents } from '@shared/money';
 import type {
   TransactionKind,
   TransactionRow,
@@ -47,7 +46,7 @@ import {
   useMonthSummary,
   useTransactions,
 } from '@renderer/lib/api';
-import { formatDateBR } from '@renderer/lib/format';
+import { formatAmount, formatDateBR } from '@renderer/lib/format';
 import { cn } from '@renderer/lib/utils';
 import { useUiStore } from '@renderer/stores/ui';
 
@@ -120,7 +119,7 @@ export function TransactionsRoute(): React.JSX.Element {
           const t = row.original;
           return (
             <div className="text-right">
-              <Amount kind={t.kind} cents={t.amountCents} />
+              <Amount kind={t.kind} minor={t.amountMinor} />
             </div>
           );
         },
@@ -274,13 +273,13 @@ export function TransactionsRoute(): React.JSX.Element {
         <div>
           <span className="text-muted-foreground">Receitas </span>
           <span className="tabular-nums text-green-600 dark:text-green-400">
-            {formatCents(summary?.incomeCents ?? 0)}
+            {formatAmount(summary?.incomeMinor ?? 0)}
           </span>
         </div>
         <div>
           <span className="text-muted-foreground">Despesas </span>
           <span className="tabular-nums text-red-600 dark:text-red-400">
-            {formatCents(summary?.expenseCents ?? 0)}
+            {formatAmount(summary?.expenseMinor ?? 0)}
           </span>
         </div>
         <div>
@@ -288,10 +287,10 @@ export function TransactionsRoute(): React.JSX.Element {
           <span
             className={cn(
               'font-medium tabular-nums',
-              (summary?.resultCents ?? 0) < 0 && 'text-destructive',
+              (summary?.resultMinor ?? 0) < 0 && 'text-destructive',
             )}
           >
-            {formatCents(summary?.resultCents ?? 0)}
+            {formatAmount(summary?.resultMinor ?? 0)}
           </span>
         </div>
       </div>
