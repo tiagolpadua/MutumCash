@@ -1,6 +1,8 @@
 # MutumCash
 
-A personal finance desktop app in the style of Organizze that runs **100% locally**. Your data lives in a SQLite file on your computer: there is no account, no server and no cloud sync.
+**English** | [Português](README.pt-BR.md) | [Español](README.es.md)
+
+A personal finance desktop app that runs **100% locally**, available in **English, Portuguese (Brazil) and Spanish**, with **any currency** (one per installation). Your data lives in a SQLite file on your computer: there is no account, no server and no cloud sync.
 
 ## Status
 
@@ -19,18 +21,19 @@ Credit cards, statements, installments, recurrence, transfers, budgets and tags 
 - **Overview:** the month's income, expenses and net result; current balance and projected end-of-month balance; balance per account; recent transactions.
 - **Accounts:** create, edit, archive and delete (only when they have no transactions). A negative initial balance is allowed.
 - **Transactions:** income and expenses per account, with category, date, notes and a paid flag. Filter by account and navigate by month.
-- Default categories created on first run.
+- **First run:** a Welcome screen asks for language, region and currency, then creates the default categories in that language.
+- **Settings:** change language, region and currency at any time.
 - The screen refreshes on its own when another process writes to the database.
-- Light/dark theme following the system. Interface in Portuguese, amounts in BRL.
+- Light/dark theme following the system. Interface in English, Portuguese (Brazil) or Spanish; amounts formatted for your region in the currency you chose.
 
 ## Stack
 
-| Layer   | Technologies                                                                                                                                                                |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Base    | Electron 45, electron-vite 6, Vite 8, TypeScript 6, electron-builder                                                                                                        |
-| UI      | React 19, shadcn/ui (Radix) + Tailwind CSS v4, React Router (`HashRouter`), TanStack Query and Table, react-hook-form + zod, Zustand, date-fns (ptBR), lucide-react, sonner |
-| Data    | SQLite via better-sqlite3 + Drizzle ORM (migrations with drizzle-kit)                                                                                                       |
-| Quality | Vitest, oxlint, oxfmt                                                                                                                                                       |
+| Layer   | Technologies                                                                                                                                                                                            |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base    | Electron 45, electron-vite 6, Vite 8, TypeScript 6, electron-builder                                                                                                                                    |
+| UI      | React 19, shadcn/ui (Radix) + Tailwind CSS v4, React Router (`HashRouter`), TanStack Query and Table, react-hook-form + zod, Zustand, i18next + react-i18next, date-fns (locales), lucide-react, sonner |
+| Data    | SQLite via better-sqlite3 + Drizzle ORM (migrations with drizzle-kit)                                                                                                                                   |
+| Quality | Vitest, oxlint, oxfmt                                                                                                                                                                                   |
 
 ## Architecture at a glance
 
@@ -39,30 +42,30 @@ renderer (React)  ──window.api──▶  preload  ──IPC──▶  main  
 ```
 
 - **`src/core/`** is the core: database, services with the business rules, `handlers` and `invoke`. It never imports `electron`, so that the UI, the future MCP server and the CLI are just different channels to the same operations.
-- **`src/shared/api.ts`** is the contract: each operation has a description in Portuguese, a zod input schema and a destructive flag.
+- **`src/shared/api.ts`** is the contract: each operation has an English description, a zod input schema and a destructive flag.
 - The renderer runs with `contextIsolation`, `sandbox` and without `nodeIntegration`, and only sees the operations in the contract.
-- Money is always an **integer number of cents**; balances are always computed with `SUM` in SQL, never stored.
+- Money is always an **integer number of minor units** (cents for most currencies); balances are always computed with `SUM` in SQL, never stored.
 
-Details and rationale in [ARCHITECTURE.md](ARCHITECTURE.md). Designs and plans for each stage in [`docs/superpowers/`](docs/superpowers/).
+Details and rationale in [ARCHITECTURE.md](ARCHITECTURE.md); how to contribute (including adding a language) in [CONTRIBUTING.md](CONTRIBUTING.md). Designs and plans for each stage in [`docs/superpowers/`](docs/superpowers/).
 
 ## Structure
 
 ```
 src/
-  shared/     contract (api.ts), zod schemas, money, dates, errors   (no Node, no Electron)
+  shared/     contract (api.ts), zod schemas, money, dates, errors, i18n + locales/  (no Node, no Electron)
   core/       db/ (schema, client, seed), services/, handlers.ts, invoke.ts, watch.ts
   main/       window, paths and IPC registration
   preload/    exposes window.api from the contract
   renderer/   React app: routes/, components/ (ui/ = shadcn), lib/, stores/, hooks/
 drizzle/      generated SQL migrations (versioned)
-tests/        shared/, core/, main/ (Vitest)
+tests/        shared/, core/, main/, renderer/ (Vitest)
 ```
 
 ## Getting started
 
 ### Prerequisites
 
-- Node.js 22 or newer, and npm.
+- Node.js (version in `.nvmrc`) and npm.
 - `better-sqlite3` is a native module. The `postinstall` script builds it for Electron; if no prebuilt binary is available, building locally requires the platform's build tools (on macOS, `xcode-select --install`).
 
 ### Install and run
@@ -76,18 +79,19 @@ npm run dev
 
 ## Scripts
 
-| Command                                           | What it does                                                       |
-| ------------------------------------------------- | ------------------------------------------------------------------ |
-| `npm run dev`                                     | Opens the app in development mode, with HMR                        |
-| `npm start`                                       | Previews the production build                                      |
-| `npm test`                                        | Runs the tests (Vitest using the Electron binary in Node mode)     |
-| `npm run test:coverage`                           | Runs the tests with coverage (fails below 80% in core/shared/main) |
-| `npm run typecheck`                               | Type-checks main/core and the renderer                             |
-| `npm run lint` / `npm run lint:fix`               | oxlint + oxfmt (check / fix)                                       |
-| `npm run db:generate`                             | Generates a new migration from `src/core/db/schema.ts`             |
-| `npm run build`                                   | Typecheck + electron-vite build                                    |
-| `npm run build:unpack`                            | Builds the packaged app without an installer (for testing)         |
-| `npm run build:mac` / `build:win` / `build:linux` | Builds the installers (dmg/zip, nsis, AppImage/deb/rpm)            |
+| Command                                           | What it does                                                   |
+| ------------------------------------------------- | -------------------------------------------------------------- |
+| `npm run dev`                                     | Opens the app in development mode, with HMR                    |
+| `npm start`                                       | Previews the production build                                  |
+| `npm test`                                        | Runs the tests (Vitest using the Electron binary in Node mode) |
+| `npm run test:coverage`                           | Runs the tests with coverage (fails below 80%)                 |
+| `npm run verify`                                  | Typecheck + lint + coverage (what CI runs)                     |
+| `npm run typecheck`                               | Type-checks main/core and the renderer                         |
+| `npm run lint` / `npm run lint:fix`               | oxlint + oxfmt (check / fix)                                   |
+| `npm run db:generate`                             | Generates a new migration from `src/core/db/schema.ts`         |
+| `npm run build`                                   | Typecheck + electron-vite build                                |
+| `npm run build:unpack`                            | Builds the packaged app without an installer (for testing)     |
+| `npm run build:mac` / `build:win` / `build:linux` | Builds the installers (dmg/zip, nsis, AppImage/deb/rpm)        |
 
 ## Database
 
@@ -105,17 +109,17 @@ npm run dev
 npm test
 ```
 
-The services and `invoke` are tested against an in-memory SQLite database (`:memory:`) with the real migrations applied. There are also tests for the contract (every operation has a description and a schema that converts to JSON Schema), for external-write detection, for the money and date utilities, and a check that `src/core/` and `src/shared/` don't import `electron`.
+The services and `invoke` are tested against an in-memory SQLite database (`:memory:`) with the real migrations applied. There are also tests for the contract (every operation has a description and a schema that converts to JSON Schema), for external-write detection, for the money and date utilities, a guard that every locale has exactly the keys of `en.json`, a guard against hard-coded UI text, and a check that `src/core/` and `src/shared/` don't import `electron`.
 
 Vitest runs inside Electron (`ELECTRON_RUN_AS_NODE=1`) because `better-sqlite3` is compiled for Electron's ABI and doesn't load in plain Node.
 
 ## Conventions
 
 - Business rules live only in `src/core/services/`; never in IPC handlers or React components.
-- Monetary amounts in cents (`amountCents`, `initialBalanceCents`), capped at `MAX_CENTS` (R$ 999.999.999,99).
+- Monetary amounts in minor units (`amountMinor`, `initialBalanceMinor`), capped at `MAX_MINOR`. The SQL columns keep their legacy `*_cents` names.
 - Transaction dates as `YYYY-MM-DD` text, without `new Date('YYYY-MM-DD')` (time zone issue).
-- Error messages and UI text in Portuguese.
-- Before committing: `npm run typecheck && npm run lint && npm test`.
+- No hard-coded UI text: every string goes through i18n (`src/shared/locales/*.json`); core errors carry a translation key.
+- Before committing: `npm run verify`. Hooks and CI (`.github/workflows/ci.yml`) enforce it.
 
 ## License
 

@@ -1,128 +1,141 @@
-# Arquitetura — MutumCash
+# Architecture — MutumCash
 
-App desktop de finanças pessoais (inspirado no Organizze) que roda 100% local, com Electron.
+A personal finance desktop app that runs 100% locally, built with Electron. It is available in English, Portuguese (Brazil) and Spanish, with one currency per installation.
 
-## 1. Base: Electron + electron-vite + React (sem Next.js)
+## 1. Base: Electron + electron-vite + React (no Next.js)
 
-O Next.js não se encaixa aqui:
+Next.js does not fit here:
 
-- Ele foi feito para ter um servidor (SSR, rotas de API, server actions), e no Electron nada disso tem uso.
-- O app carrega arquivos estáticos e o papel de "servidor" já é do processo **main** do Electron.
-- Para funcionar, exigiria `output: export` ou um servidor Node embutido: todo o peso do framework sem nenhum ganho.
+- It is built around a server (SSR, API routes, server actions), none of which is useful in Electron.
+- The app loads static files, and the "server" role is already played by Electron's **main** process.
+- It would need `output: export` or an embedded Node server: all the weight of the framework with no gain.
 
-**Stack adotada:**
+**Chosen stack:**
 
-- **Build e dev:** [electron-vite](https://electron-vite.org), com HMR e builds separados para main, preload e renderer.
-- **Empacotamento:** **electron-builder** (dmg/zip no macOS, nsis no Windows, AppImage/deb/rpm no Linux), configurado em `electron-builder.yml`, incluindo os fuses de segurança.
-- **Renderer:** app de página única com **React 19 + TypeScript**.
-- **Rotas:** **React Router** com `HashRouter`, porque o histórico normal do navegador não funciona com `file://`.
+- **Build and dev:** [electron-vite](https://electron-vite.org), with HMR and separate builds for main, preload and renderer.
+- **Packaging:** **electron-builder** (dmg/zip on macOS, nsis on Windows, AppImage/deb/rpm on Linux), configured in `electron-builder.yml`, including the security fuses.
+- **Renderer:** single-page app with **React 19 + TypeScript**.
+- **Routing:** **React Router** with `HashRouter`, because normal browser history does not work with `file://`.
 
-## 2. Bibliotecas da interface (renderer)
+## 2. UI libraries (renderer)
 
-| Função               | Recomendação                                                                                                                     | Observação                                                                                                                       |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Componentes          | **shadcn/ui** (Radix + Tailwind)                                                                                                 | O código dos componentes fica no projeto e pode ser personalizado à vontade. Traz Calendar, Dialog, Sheet, Command e Data Table. |
-| Estilo               | **Tailwind CSS v4** (`@tailwindcss/vite`)                                                                                        |                                                                                                                                  |
-| Tabelas (extratos)   | **TanStack Table** + **TanStack Virtual**                                                                                        | A virtualização mantém a lista leve mesmo com milhares de lançamentos.                                                           |
-| Gráficos             | **Recharts** (via shadcn/charts)                                                                                                 | Pizza por categoria, evolução do saldo, receita vs. despesa.                                                                     |
-| Formulários          | **react-hook-form** + **zod**                                                                                                    | Os mesmos schemas zod validam no núcleo (ver seção 4).                                                                           |
-| Dados vindos do main | **TanStack Query**                                                                                                               | Cache, invalidação após cada alteração e estados de carregamento. Funciona com IPC no lugar de HTTP.                             |
-| Estado de UI         | **Zustand**                                                                                                                      | Mês selecionado, filtros, tema.                                                                                                  |
-| Datas                | **date-fns** + locale `ptBR`                                                                                                     |                                                                                                                                  |
-| Dinheiro             | Guardar valores como **inteiro em centavos** e formatar com `Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })` | Nunca use `float` para dinheiro. O `dinero.js` é opcional.                                                                       |
-| Ícones               | **lucide-react**                                                                                                                 | É o padrão do shadcn.                                                                                                            |
+| Role                 | Choice                                                      | Notes                                                                                       |
+| -------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Components           | **shadcn/ui** (Radix + Tailwind)                            | Component code lives in the project and can be freely customized.                           |
+| Styling              | **Tailwind CSS v4** (`@tailwindcss/vite`)                   |                                                                                             |
+| Tables               | **TanStack Table**                                          | TanStack Virtual can be added for very long lists.                                          |
+| Forms                | **react-hook-form** + **zod**                               | The same zod schemas validate in the core (see section 4).                                  |
+| Data from main       | **TanStack Query**                                          | Caching, invalidation after each change and loading states. Works over IPC instead of HTTP. |
+| UI state             | **Zustand**                                                 | Selected month, filters, theme.                                                             |
+| Internationalization | **i18next** + **react-i18next**                             | See section 8.                                                                              |
+| Dates                | **date-fns** with a locale per language                     | The locale mapping is `dateFnsLocale` in `src/renderer/src/lib/format.ts`.                  |
+| Money                | Integer **minor units**, formatted with `Intl.NumberFormat` | Never use `float` for money.                                                                |
+| Icons                | **lucide-react**                                            | The shadcn default.                                                                         |
 
-**Alternativa ao shadcn:** o **Mantine** já vem completo, com datas, gráficos, formulários e notificações prontos. Ele acelera o começo, mas o visual é mais padronizado. A preferência é o shadcn, para ter mais controle sobre o visual.
+## 3. Persistence: local SQLite
 
-## 3. Persistência: SQLite local
+SQLite keeps everything in a single file, supports transactions (important for transfers and installments), runs report queries in SQL, and backing up is just copying the file.
 
-O SQLite guarda tudo num único arquivo, permite transações (importante para transferências e parcelamentos), faz consultas de relatório em SQL e o backup é simplesmente copiar o arquivo.
+- **Driver: better-sqlite3.** Synchronous, very fast and mature.
+  - Being a native module, it must be rebuilt for Electron. `postinstall` already runs `electron-builder install-app-deps`.
+  - When packaging, the module goes in `asarUnpack` in `electron-builder.yml`.
+- **ORM: Drizzle ORM + drizzle-kit.** The schema is TypeScript, queries are typed and migrations are generated as SQL.
+  - Migrations run at startup with `migrate(db, { migrationsFolder })`.
+  - The migrations folder ships in the final package (via electron-builder `extraResources`).
+- **File:** `app.getPath('userData')/mutumcash.db`, with `PRAGMA journal_mode=WAL` and `PRAGMA foreign_keys=ON`.
+- **Backup and export (planned):** `db.backup()` from better-sqlite3.
 
-- **Driver: better-sqlite3.** É síncrono, muito rápido e maduro.
-  - Por ser um módulo nativo, precisa ser recompilado para o Electron. O `postinstall` já roda `electron-builder install-app-deps`.
-  - No empacotamento, pode ser preciso incluir o módulo em `asarUnpack` no `electron-builder.yml`.
-  - Alternativa sem módulo nativo: o `node:sqlite` embutido no Node. Hoje ele é menos maduro e depende da versão do Node incluída no Electron.
-- **ORM: Drizzle ORM + drizzle-kit.** O schema fica em TypeScript, as consultas são tipadas e as migrações são geradas em SQL.
-  - As migrações rodam ao iniciar o app com `migrate(db, { migrationsFolder })`.
-  - A pasta de migrações precisa entrar no pacote final (via `extraResources` do electron-builder).
-  - **Kysely** é a alternativa se preferir um query builder puro. Evite o **Prisma**: ele exige um binário de engine e complica o empacotamento.
-- **Arquivo:** `app.getPath('userData')/mutumcash.db`, com `PRAGMA journal_mode=WAL` e `PRAGMA foreign_keys=ON`.
-- **Backup e exportação:** `db.backup()` do better-sqlite3 para um backup manual ou automático, além de exportação em CSV.
-- **Criptografia (opcional):** `better-sqlite3-multiple-ciphers` (SQLCipher) para proteger o arquivo com senha.
-
-## 4. Divisão entre os processos
+## 4. Process split
 
 ```
 ┌──────────── renderer (React) ────────────┐
-│ UI · TanStack Query · Zustand            │
+│ UI · TanStack Query · Zustand · i18n     │
 │ window.api.invoke('transactions.list', …)│
 │ window.api.onDataChanged(cb)             │
 └───────────────┬──────────────────────────┘
                 │ contextBridge (preload, sandboxed)
-                │ um canal IPC por operação: api:<nome>
+                │ one IPC channel per operation: api:<name>
 ┌───────────────▼──────────── main ────────┐
 │ ipc.ts: ipcMain.handle → invoke()        │
-│ watch: avisa o renderer (data:changed)   │
+│ watch: notifies the renderer             │
+│        (data:changed)                    │
 └───────────────┬──────────────────────────┘
-                │ chamada de função (sem Electron)
+                │ function call (no Electron)
 ┌───────────────▼──────────── core ────────┐
-│ invoke → valida (zod) → handlers →       │
-│ services (regras) → Drizzle →            │
+│ invoke → validate (zod) → handlers →     │
+│ services (rules) → Drizzle →             │
 │ better-sqlite3                           │
 └──────────────────────────────────────────┘
 ```
 
-- **`src/core/` é o núcleo, só Node e nunca importa `electron`** (há um teste que garante isso). Contém o banco (`db/`), os `services/`, os `handlers`, o `invoke` e o `watch`. O main apenas injeta o caminho do banco e das migrações e liga o núcleo ao IPC.
-- **O contrato fica em `src/shared/api.ts`:** cada operação tem nome (`accounts.list`, `transactions.create`…), schema zod de entrada, **descrição em português** e a flag `destructive`. Os tipos de entrada e saída são derivados dele (`OpInput`, `OpOutput`).
-- O contrato foi pensado para ser reaproveitado por outros canais no futuro (servidor MCP, CLI): basta chamar `invoke(db, nome, entrada)` do núcleo. As descrições servem de documentação para as ferramentas e `destructive` marca as operações que pedem confirmação.
-- `invoke` devolve sempre um `Result` (`{ ok: true, data }` ou `{ ok: false, error }`), com erros de validação e de regra de negócio tipados em `src/shared/errors.ts`; nada é lançado através do IPC.
-- **Detecção de escritas externas:** o `watch` consulta `PRAGMA data_version` a cada segundo, valor que só muda quando **outra conexão** grava no mesmo arquivo. Nesse caso o main envia `data:changed` e o renderer invalida o cache do TanStack Query. Assim, uma escrita feita por CLI ou MCP aparece na tela sem reiniciar.
-- **O renderer nunca acessa o banco diretamente.** `contextIsolation: true`, `nodeIntegration: false` e `sandbox: true`. Por isso o preload é **empacotado em um único arquivo** pelo electron-vite (`externalizeDeps: false`), já que um preload em sandbox não pode usar `require` de módulos arbitrários.
-- O **preload** expõe só `invoke` e `onDataChanged`, tipados a partir de `src/shared/`.
+- **`src/core/` is the core: Node only, and it never imports `electron`** (a test enforces this). It contains the database (`db/`), the `services/`, the `handlers`, `invoke` and `watch`. Main only injects the database and migrations paths and wires the core to IPC.
+- **The contract lives in `src/shared/api.ts`:** each operation has a name (`accounts.list`, `transactions.create`, `settings.get`...), a zod input schema, an **English description** and a `destructive` flag. Input and output types are derived from it (`OpInput`, `OpOutput`).
+- The contract is meant to be reused by other channels (MCP server, CLI): just call the core's `invoke(db, name, input)`. Descriptions double as tool documentation, and `destructive` marks operations that need confirmation.
+- `invoke` always returns a `Result` (`{ ok: true, data }` or `{ ok: false, error }`); nothing is thrown across IPC. See section 8 for the error shape.
+- **External-write detection:** `watch` polls `PRAGMA data_version` every second; the value only changes when **another connection** writes to the same file. Main then sends `data:changed` and the renderer invalidates the TanStack Query cache, so a write made by a CLI or MCP shows up without a restart.
+- **The renderer never touches the database.** `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`. The preload is therefore **bundled into a single file** by electron-vite (`externalizeDeps: false`), since a sandboxed preload cannot `require` arbitrary modules.
+- The **preload** exposes only `invoke` and `onDataChanged`, typed from `src/shared/`.
 
-## 5. Modelo de dados inicial
+## 5. Data model
 
-- `accounts`: conta corrente, poupança, carteira; com saldo inicial.
-- `credit_cards`: dia de fechamento e dia de vencimento.
-- `invoices`: fatura por cartão e mês.
-- `categories`: hierárquicas (pai/filho), do tipo receita ou despesa.
-- `transactions`: valor em centavos, data, `paid`, `account_id` **ou** `invoice_id`, `category_id`, `installment_group_id`, `installment_n/total`, `recurrence_id`.
-- `transfers`: duas transações ligadas, gravadas numa única transação SQL.
-- `recurrences`: regra de repetição (mensal etc.); as ocorrências são geradas sob demanda.
-- `budgets`: limite por categoria e mês.
+- `settings`: single row with the installation's language, region, currency and minor digits (see section 8).
+- `accounts`: checking, savings, wallet; with an initial balance.
+- `credit_cards`: closing day and due day.
+- `invoices`: statement per card and month.
+- `categories`: hierarchical (parent/child), income or expense; `seed_key` is set on default categories.
+- `transactions`: amount in minor units, date, `paid`, `account_id` **or** `invoice_id`, `category_id`, `installment_group_id`, `installment_n/total`, `recurrence_id`.
+- `transfers`: two linked transactions, written in a single SQL transaction.
+- `recurrences`: repeat rule; occurrences are generated on demand.
+- `budgets`: limit per category and month.
 - `tags` + `transaction_tags`.
 
-Calcule os saldos com SQL (`SUM`) em vez de guardar o valor pronto, pelo menos no começo.
+**Money columns keep their legacy SQL names** (`amount_cents`, `initial_balance_cents`, `limit_cents`) to avoid a migration; in TypeScript they are `*Minor` (`amountMinor`, `initialBalanceMinor`, `limitMinor`). They hold minor units of the installation's currency (cents for most currencies; 0 or 3 digits for others). Balances are computed with SQL (`SUM`) rather than stored.
 
-## 6. Ferramentas
+## 6. Tooling
 
-- **Vitest** para os services (SQLite em memória, `:memory:`).
-- **Playwright** (`_electron`) para testes de ponta a ponta.
-- **oxlint** e **oxfmt** para lint e formatação (`npm run lint`, `npm run lint:fix`).
-- Para importar extratos **OFX/CSV**: um parser de OFX e o `papaparse` para CSV.
+- **Vitest** for services (in-memory SQLite) and renderer components.
+- **oxlint** and **oxfmt** for lint and formatting (`npm run lint`, `npm run lint:fix`).
+- `npm run verify` = typecheck + lint + coverage (>= 80%). CI (`.github/workflows/ci.yml`) and git hooks run the same kind of checks.
 
-## 7. Estrutura de pastas
+## 7. Folder structure
 
 ```
 src/
-  shared/      api.ts (contrato), errors.ts, money.ts, dates.ts, schemas/ (zod)
-  core/        Node puro, sem electron
-    db/        schema.ts, client.ts (openDb + migrate), seed.ts (categorias)
-    services/  accounts, categories, transactions, summary
-    handlers.ts, invoke.ts, watch.ts
+  shared/      api.ts (contract), errors.ts, money.ts, dates.ts, regions.ts,
+               i18n.ts, locales/ (en, pt-BR, es), schemas/ (zod)
+  core/        plain Node, no electron
+    db/        schema.ts, client.ts (openDb + migrate), seed.ts (categories)
+    services/  accounts, categories, transactions, summary, settings
+    handlers.ts, invoke.ts, watch.ts, i18n.ts
   main/        index.ts, ipc.ts, paths.ts
   preload/     index.ts, index.d.ts
   renderer/    index.html
-    src/       main.tsx, App.tsx, routes/ (accounts, transactions, overview),
-               components/ (ui/ = shadcn), hooks/, stores/, lib/
-drizzle/       migrações SQL geradas pelo drizzle-kit
-tests/         core/, main/, shared/, helpers/ (Vitest)
+    src/       main.tsx, App.tsx, routes/ (welcome, settings, accounts,
+               transactions, overview), components/ (ui/ = shadcn), hooks/,
+               stores/, lib/ (api, format, i18n, settings)
+drizzle/       SQL migrations generated by drizzle-kit
+tests/         core/, main/, shared/, renderer/, helpers/ (Vitest)
 ```
 
-Aliases: `@shared/*` (todos), `@core/*` (main e testes) e `@renderer/*` (renderer). O renderer nunca importa `@core`.
+Aliases: `@shared/*` (everywhere), `@core/*` (main and tests) and `@renderer/*` (renderer). The renderer never imports `@core`.
 
-No pacote final, o `better-sqlite3` fica em `app.asar.unpacked` (`asarUnpack`) e a pasta `drizzle/` vai para `Resources/drizzle` (`extraResources`). `src/`, `tests/`, `docs/` e `.superpowers/` ficam de fora do `app.asar`.
+In the final package, `better-sqlite3` sits in `app.asar.unpacked` (`asarUnpack`) and `drizzle/` goes to `Resources/drizzle` (`extraResources`). `src/`, `tests/`, `docs/` and `.superpowers/` are left out of `app.asar`.
 
-## Resumo
+## 8. Internationalization
 
-electron-vite + electron-builder como base. No renderer: React 19, shadcn/ui + Tailwind, TanStack Query/Table e React Router, react-hook-form + zod e Recharts. Um núcleo Node (`src/core/`) com services e **SQLite via better-sqlite3 + Drizzle** em `userData`, exposto por um contrato único (`src/shared/api.ts`) que o renderer acessa por IPC tipado através do preload e que outros canais (MCP, CLI) poderão reaproveitar.
+Languages: `en`, `pt-BR`, `es`. English is the fallback and the source of truth.
+
+- **Locale files:** `src/shared/locales/{en,pt-BR,es}.json`, with i18next `{{param}}` interpolation. `src/shared/i18n.ts` exports `SUPPORTED_LANGUAGES`, `resources`, `createI18n(language)` (an independent i18next instance, usable from core and tests), `matchLanguage` (maps system locales to a supported language by language prefix, defaulting to English) and `formattingLocale`.
+- **Renderer runtime:** `src/renderer/src/lib/i18n.ts` creates the react-i18next instance and `setLanguage`; `lib/settings.tsx` provides the stored settings and drives the language.
+- **Errors carry keys, not text.** Core code throws `AppError(code, key, params)`; `invoke` returns `{ code, key, params, message }`, where `message` is the English rendering (for logs, MCP and CLI). The UI translates `key` with `params` and falls back to `message`. Zod issues map to `validation.*` keys (for example `validation.invalidField` with a `field` param). A test checks that every key used by `src/core` exists in `en.json`.
+- **Settings:** the `settings` table holds one row (language, region, currency, minor digits). Contract operations: `settings.get` (returns `null` before the first run), `settings.initialize` (first run only; a second call fails with `CONFLICT`; seeds the default categories in the chosen language) and `settings.update`. The renderer shows the **Welcome** screen while `settings.get` is `null` and a **Settings** screen afterwards.
+- **Formatting locale:** `formattingLocale(language, region)` is the language subtag plus the region, for example `pt-BR` + `PT` gives `pt-PT` and `es` + `MX` gives `es-MX`. Numbers, currency and dates use `Intl` with that locale; date-fns uses the locale picked by `dateFnsLocale`.
+- **Currency:** one per installation, with its number of minor digits (0, 2 or 3). When accounts already exist, changing the currency requires `confirmRelabel: true` (amounts are **not** converted, only the label changes; otherwise `errors.currencyRelabelNeedsConfirmation`), and it is refused with `errors.currencyChangeBlocked` if the number of minor digits would change. With no accounts, any change is allowed.
+- **Default categories:** seeded with a stable `seed_key` and named from `categories.<seed_key>` in the active language. When listing, the core translates the names of rows that have a `seed_key`, so changing the language renames them; user-created categories (null `seed_key`) keep their stored name. Databases that predate settings are upgraded when opened as `pt-BR`/`BR`/`BRL`, with `seed_key` backfilled; opening an empty database seeds nothing.
+- **Guards:** tests assert that each locale has exactly the keys of `en.json` with no empty values, and a scan of `src/renderer/src/**/*.tsx` (excluding `components/ui/`) rejects hard-coded JSX text and literal `aria-label`/`placeholder`/`title` attributes.
+
+To add a language, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Summary
+
+electron-vite + electron-builder as the base. In the renderer: React 19, shadcn/ui + Tailwind, TanStack Query/Table, React Router, react-hook-form + zod, and i18next. A Node core (`src/core/`) with services and **SQLite via better-sqlite3 + Drizzle** in `userData`, exposed through a single contract (`src/shared/api.ts`) that the renderer reaches over typed IPC through the preload, and that other channels (MCP, CLI) can reuse.
