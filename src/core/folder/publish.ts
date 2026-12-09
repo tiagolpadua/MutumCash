@@ -1,4 +1,4 @@
-import { rm } from 'node:fs/promises';
+import { access, constants, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { format } from 'date-fns';
 import { BACKUPS_DIR, DB_FILE, MANIFEST_FORMAT } from './constants';
@@ -29,9 +29,11 @@ export async function publish(
       return { kind: 'unchanged' };
     }
 
+    await access(folder.path, constants.R_OK | constants.W_OK);
+
     const manifestRes = await readManifest(folder.path);
     if (manifestRes.kind === 'missing') {
-      if (baseRevision !== 0) {
+      if (state === null || baseRevision !== 0) {
         return { kind: 'conflict', folderManifest: null };
       }
     } else if (manifestRes.kind === 'ok') {

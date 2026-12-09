@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@renderer/components/ui/card';
+import { runFolderAction } from '@renderer/lib/folder';
 import { dateFnsLocale } from '@renderer/lib/format';
 import { cn } from '@renderer/lib/utils';
 
@@ -39,7 +40,7 @@ export function StartScreen({
             <Button
               variant="default"
               className="justify-start"
-              onClick={() => void window.api.folder.create()}
+              onClick={() => runFolderAction(window.api.folder.create())}
             >
               <FolderPlus className="size-4" />
               {t('folder.start.create')}
@@ -47,7 +48,7 @@ export function StartScreen({
             <Button
               variant="outline"
               className="justify-start"
-              onClick={() => void window.api.folder.open()}
+              onClick={() => runFolderAction(window.api.folder.open())}
             >
               <FolderOpen className="size-4" />
               {t('folder.start.open')}
@@ -56,7 +57,9 @@ export function StartScreen({
               <Button
                 variant="outline"
                 className="justify-start"
-                onClick={() => void window.api.folder.migrateLegacy()}
+                onClick={() =>
+                  runFolderAction(window.api.folder.migrateLegacy())
+                }
               >
                 <ArrowRightLeft className="size-4" />
                 {t('folder.start.migrate')}
@@ -87,7 +90,9 @@ export function StartScreen({
                         type="button"
                         disabled={!entry.available}
                         onClick={() =>
-                          void window.api.folder.openRecent(entry.path)
+                          runFolderAction(
+                            window.api.folder.openRecent(entry.path),
+                          )
                         }
                         className={cn(
                           'flex min-w-0 flex-1 flex-col text-left',
@@ -117,7 +122,9 @@ export function StartScreen({
                         className="shrink-0 text-muted-foreground"
                         aria-label={t('folder.start.remove')}
                         onClick={() =>
-                          void window.api.folder.removeRecent(entry.path)
+                          runFolderAction(
+                            window.api.folder.removeRecent(entry.path),
+                          )
                         }
                       >
                         <X className="size-4" />

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  chmod,
   mkdir,
   mkdtemp,
   readdir,
@@ -310,6 +311,22 @@ describe('manifest and lock', () => {
     await mkdir(manifestPath);
     expect(await readManifest(dir)).toEqual({ kind: 'invalid' });
   });
+
+  test.skipIf(process.platform === 'win32')(
+    'readManifest rethrows permission/IO errors instead of returning invalid',
+    async () => {
+      const manifestPath = join(dir, MANIFEST_FILE);
+      await writeFile(manifestPath, '{}', 'utf8');
+      await chmod(manifestPath, 0o000);
+      try {
+        await expect(readManifest(dir)).rejects.toMatchObject({
+          code: 'EACCES',
+        });
+      } finally {
+        await chmod(manifestPath, 0o644);
+      }
+    },
+  );
 
   test('manifest round-trips', async () => {
     const manifest: Manifest = {

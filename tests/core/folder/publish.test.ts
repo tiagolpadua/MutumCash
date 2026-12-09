@@ -352,7 +352,70 @@ describe('publish', () => {
     await writeFile(join(folderDir, MANIFEST_FILE), '{corrupt');
     const invalidRes = await publish(folder, deps);
     expect(invalidRes).toEqual({ kind: 'conflict', folderManifest: null });
+
+    // Both state.json and mutumcash.json missing -> conflict (never re-initializes rev 1)
+    await rm(join(folderDir, MANIFEST_FILE));
+    const bothMissingRes = await publish(folder, deps);
+    expect(bothMissingRes).toEqual({
+      kind: 'conflict',
+      folderManifest: null,
+    });
   });
+
+  test('publish returns error (not conflict) when folder directory is deleted while open', async () => {
+    const deps = makeDeps();
+    const created = await createFolder(folderDir, deps);
+    expect(created.kind).toBe('ok');
+    if (created.kind !== 'ok') return;
+    const folder = created.folder;
+    trackDb(folder.db);
+
+    const stateBefore = await readState(folder.cacheDir);
+
+    folder.db
+      .insert(accounts)
+      .values({ name: 'Pending', type: 'checking', initialBalanceMinor: 50 })
+      .run();
+
+    await rm(folderDir, { recursive: true, force: true });
+    const res = await publish(folder, deps);
+    expect(res.kind).toBe('error');
+    expect(await readState(folder.cacheDir)).toEqual(stateBefore);
+  });
+
+  test.skipIf(process.platform === 'win32')(
+    'publish returns error when folder is chmod 0o000 or manifest is unreadable',
+    async () => {
+      const deps = makeDeps();
+      const created = await createFolder(folderDir, deps);
+      expect(created.kind).toBe('ok');
+      if (created.kind !== 'ok') return;
+      const folder = created.folder;
+      trackDb(folder.db);
+
+      folder.db
+        .insert(accounts)
+        .values({ name: 'Pending', type: 'checking', initialBalanceMinor: 50 })
+        .run();
+
+      await chmod(folderDir, 0o000);
+      try {
+        const dirRes = await publish(folder, deps);
+        expect(dirRes.kind).toBe('error');
+      } finally {
+        await chmod(folderDir, 0o755);
+      }
+
+      const manifestPath = join(folderDir, MANIFEST_FILE);
+      await chmod(manifestPath, 0o000);
+      try {
+        const fileRes = await publish(folder, deps);
+        expect(fileRes.kind).toBe('error');
+      } finally {
+        await chmod(manifestPath, 0o644);
+      }
+    },
+  );
 
   test.skipIf(process.platform === 'win32')(
     'publish error leaves state untouched',

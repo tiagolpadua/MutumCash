@@ -20,7 +20,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@renderer/components/ui/tooltip';
-import { useFolderState } from '@renderer/lib/folder';
+import { runFolderAction, useFolderState } from '@renderer/lib/folder';
 import { dateFnsLocale } from '@renderer/lib/format';
 
 function formatRelative(iso: string | null, locale: Locale): string {
@@ -73,7 +73,7 @@ function ErrorStatus({
       <TooltipTrigger asChild>
         <button
           type="button"
-          onClick={() => void window.api.folder.publishNow()}
+          onClick={() => runFolderAction(window.api.folder.publishNow())}
           className="inline-flex min-w-0 cursor-pointer items-center gap-1 truncate text-destructive hover:underline"
         >
           <TriangleAlert className="size-3.5 shrink-0" />
@@ -124,12 +124,16 @@ function ConflictStatus({
           <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
           <AlertDialogAction
             variant="outline"
-            onClick={() => void window.api.folder.resolveConflict('useFolder')}
+            onClick={() =>
+              runFolderAction(window.api.folder.resolveConflict('useFolder'))
+            }
           >
             {t('folder.dialogs.useFolder')}
           </AlertDialogAction>
           <AlertDialogAction
-            onClick={() => void window.api.folder.resolveConflict('keepMine')}
+            onClick={() =>
+              runFolderAction(window.api.folder.resolveConflict('keepMine'))
+            }
           >
             {t('folder.dialogs.keepMine')}
           </AlertDialogAction>
@@ -175,7 +179,7 @@ export function FolderStatus(): React.JSX.Element | null {
       <div className="flex min-w-0 items-center gap-1">
         <button
           type="button"
-          onClick={() => void window.api.folder.reveal()}
+          onClick={() => runFolderAction(window.api.folder.reveal())}
           title={t('folder.status.reveal')}
           className="min-w-0 shrink cursor-pointer truncate font-medium text-foreground hover:underline"
         >
@@ -191,7 +195,7 @@ export function FolderStatus(): React.JSX.Element | null {
           <TooltipTrigger asChild>
             <button
               type="button"
-              onClick={() => void window.api.folder.reveal()}
+              onClick={() => runFolderAction(window.api.folder.reveal())}
               className="inline-flex cursor-pointer items-center gap-1 text-amber-600 hover:underline dark:text-amber-500"
             >
               <TriangleAlert className="size-3.5 shrink-0" />

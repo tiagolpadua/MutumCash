@@ -1,10 +1,15 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { FolderStatus } from '@renderer/components/FolderStatus';
 import { TooltipProvider } from '@renderer/components/ui/tooltip';
 import { setLanguage } from '@renderer/lib/i18n';
 import type { FolderState, SyncStatus } from '@shared/folder';
+
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn<(msg: string) => void>() },
+}));
 
 type Listener = (s: FolderState) => void;
 
@@ -277,4 +282,24 @@ test('clicking folder name reveals folder', async () => {
 
   await user.click(await screen.findByRole('button', { name: 'Finances' }));
   expect(revealMock).toHaveBeenCalledTimes(1);
+});
+
+test('rejected resolveConflict shows error toast', async () => {
+  const user = userEvent.setup();
+  resolveConflictMock.mockRejectedValueOnce(new Error('SHA-256 mismatch'));
+  stateMock.mockResolvedValue(
+    makeOpen({
+      state: 'conflict',
+      folderBy: 'WorkMac',
+      folderAt: '2026-12-09T11:30:00.000Z',
+    }),
+  );
+  renderStatus();
+
+  await user.click(await screen.findByRole('button', { name: 'conflict' }));
+  await user.click(
+    await screen.findByRole('button', { name: "Use the folder's version" }),
+  );
+
+  expect(toast.error).toHaveBeenCalledWith('SHA-256 mismatch');
 });

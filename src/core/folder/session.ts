@@ -1,4 +1,4 @@
-import { rm } from 'node:fs/promises';
+import { rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { SyncStatus } from '@shared/folder';
 import { openDb, type Db } from '../db/client';
@@ -241,55 +241,66 @@ export class FolderSession {
       return;
     }
 
-    const snapPath = join(this.folder.cacheDir, 'snapshot.db');
-    await rm(snapPath, { force: true });
+    const incomingPath = join(this.folder.cacheDir, 'incoming.db');
+    await rm(incomingPath, { force: true });
     try {
-      await snapshotDb(this.currentDb, snapPath);
-      await backupConflictLoser(
-        this.folder.path,
-        snapPath,
-        this.deps.machine.machineName,
-        this.deps.now(),
-      );
+      await copyFileAtomic(folderDbPath, incomingPath);
+      if (this.closed) {
+        return;
+      }
+
+      const snapPath = join(this.folder.cacheDir, 'snapshot.db');
+      await rm(snapPath, { force: true });
+      try {
+        await snapshotDb(this.currentDb, snapPath);
+        await backupConflictLoser(
+          this.folder.path,
+          snapPath,
+          this.deps.machine.machineName,
+          this.deps.now(),
+        );
+      } finally {
+        await rm(snapPath, { force: true }).catch(() => {});
+      }
+      if (this.closed) {
+        return;
+      }
+
+      this.stopWatch();
+      if (this.currentDb.$client.open) {
+        this.currentDb.$client.close();
+      }
+
+      const workDbPath = join(this.folder.cacheDir, 'work.db');
+      await rm(`${workDbPath}-wal`, { force: true });
+      await rm(`${workDbPath}-shm`, { force: true });
+      await rename(incomingPath, workDbPath);
+      if (this.closed) {
+        return;
+      }
+
+      const newDb = openDb(workDbPath, this.deps.migrationsFolder);
+      this.currentDb = newDb;
+      this.folder.db = newDb;
+      this.folder.publishedAt = manifest.publishedAt;
+      this.lastSavedAt = manifest.publishedAt;
+
+      await writeState(this.folder.cacheDir, {
+        folderPath: this.folder.path,
+        baseRevision: manifest.revision,
+        baseSha256: manifest.sha256,
+      });
+      if (this.closed) {
+        return;
+      }
+
+      this.startWatching();
+      this.retryDelayMs = RETRY_BASE_MS;
+      this.setStatus({ state: 'saved', at: manifest.publishedAt });
+      this.opts.onExternalChange?.();
     } finally {
-      await rm(snapPath, { force: true }).catch(() => {});
+      await rm(incomingPath, { force: true }).catch(() => {});
     }
-    if (this.closed) {
-      return;
-    }
-
-    this.stopWatch();
-    if (this.currentDb.$client.open) {
-      this.currentDb.$client.close();
-    }
-
-    const workDbPath = join(this.folder.cacheDir, 'work.db');
-    await rm(`${workDbPath}-wal`, { force: true });
-    await rm(`${workDbPath}-shm`, { force: true });
-    await copyFileAtomic(folderDbPath, workDbPath);
-    if (this.closed) {
-      return;
-    }
-
-    const newDb = openDb(workDbPath, this.deps.migrationsFolder);
-    this.currentDb = newDb;
-    this.folder.db = newDb;
-    this.folder.publishedAt = manifest.publishedAt;
-    this.lastSavedAt = manifest.publishedAt;
-    this.startWatching();
-
-    await writeState(this.folder.cacheDir, {
-      folderPath: this.folder.path,
-      baseRevision: manifest.revision,
-      baseSha256: manifest.sha256,
-    });
-    if (this.closed) {
-      return;
-    }
-
-    this.retryDelayMs = RETRY_BASE_MS;
-    this.setStatus({ state: 'saved', at: manifest.publishedAt });
-    this.opts.onExternalChange?.();
   }
 
   private async resolveWithMine(): Promise<void> {

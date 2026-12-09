@@ -15,6 +15,7 @@ import { MANIFEST_FILE } from '@core/folder/constants';
 import { createFolder } from '@core/folder/create';
 import { legacyDbPath } from '@core/folder/import-legacy';
 import { readLock, readManifest, writeManifest } from '@core/folder/manifest';
+import * as openModule from '@core/folder/open';
 import type { Ask } from '@core/folder/open';
 import { touchRecent } from '@core/folder/recent';
 import { FolderSession } from '@core/folder/session';
@@ -634,6 +635,83 @@ describe('FolderController', () => {
     expect(deps.revealed).toEqual([folderA]);
     expect(publishSpy).toHaveBeenCalledTimes(1);
     expect(resolveSpy).toHaveBeenCalledWith('keepMine');
+  });
+
+  test('concurrent openRecent calls for the same path serialize into a single session without leaking', async () => {
+    const folderA = join(root, 'FolderA');
+    await seedFolder(folderA);
+
+    const openSpy = vi.spyOn(openModule, 'openFolder');
+    const deps = createTestDeps();
+    const controller = trackController(new FolderController(deps));
+
+    await Promise.all([
+      controller.openRecent(folderA),
+      controller.openRecent(folderA),
+    ]);
+
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(controller.session).not.toBeNull();
+    expect(controller.session?.folder.path).toBe(folderA);
+    expect(controller.session?.db.$client.open).toBe(true);
+
+    const session = controller.session!;
+    await controller.close();
+    expect(session.db.$client.open).toBe(false);
+    expect(await readLock(folderA)).toBeNull();
+  });
+
+  test('concurrent openRecent calls for different paths close the first session cleanly', async () => {
+    const folderA = join(root, 'FolderA');
+    const folderB = join(root, 'FolderB');
+    await seedFolder(folderA);
+    await seedFolder(folderB);
+
+    const closeSpy = vi.spyOn(FolderSession.prototype, 'close');
+    const deps = createTestDeps();
+    const controller = trackController(new FolderController(deps));
+
+    await Promise.all([
+      controller.openRecent(folderA),
+      controller.openRecent(folderB),
+    ]);
+
+    expect(controller.session?.folder.path).toBe(folderB);
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    expect(await readLock(folderA)).toBeNull();
+    expect(await readLock(folderB)).not.toBeNull();
+  });
+
+  test('quit does not block behind an open folder picker dialog', async () => {
+    const folderA = join(root, 'FolderA');
+    await seedFolder(folderA);
+
+    let resolvePicker!: (path: string | null) => void;
+    let pickCount = 0;
+    const deps = createTestDeps({
+      pickFolder: () => {
+        pickCount += 1;
+        if (pickCount === 1) return Promise.resolve(folderA);
+        return new Promise<string | null>((resolve) => {
+          resolvePicker = resolve;
+        });
+      },
+    });
+    const controller = trackController(new FolderController(deps));
+    await controller.open();
+    const session = controller.session!;
+    expect(session.db.$client.open).toBe(true);
+
+    const pendingOpen = controller.open();
+    await controller.quit();
+
+    expect(controller.session).toBeNull();
+    expect(session.db.$client.open).toBe(false);
+
+    // Resolving the picker after quit must not open a new session
+    resolvePicker(folderA);
+    await pendingOpen;
+    expect(controller.session).toBeNull();
   });
 });
 

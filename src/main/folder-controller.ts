@@ -52,9 +52,17 @@ function assertNonEmptyString(value: unknown, label: string): string {
 export class FolderController {
   private readonly deps: ControllerDeps;
   private currentSession: FolderSession | null = null;
+  private lifecycleQueue: Promise<unknown> = Promise.resolve();
+  private quitting = false;
 
   constructor(deps: ControllerDeps) {
     this.deps = deps;
+  }
+
+  private runExclusive<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.lifecycleQueue.then(fn, fn);
+    this.lifecycleQueue = next.catch(() => {});
+    return next;
   }
 
   get session(): FolderSession | null {
@@ -89,23 +97,7 @@ export class FolderController {
 
   /** Reopen the most recent folder if available, otherwise remain in `none` state. */
   async startup(): Promise<void> {
-    const list = await this.recents();
-    const first = list[0];
-    if (!first || !first.available) {
-      await this.emitState();
-      return;
-    }
-
-    const res = await openFolder(first.path, this.deps, this.deps.ask);
-    if (res.kind !== 'ok') {
-      if (res.kind !== 'cancelled') {
-        this.deps.showError(`folder.errors.${res.kind}`);
-      }
-      await this.emitState();
-      return;
-    }
-
-    await this.activateFolder(res.folder, res.publishNow);
+    await this.runExclusive(() => this.startupInternal());
   }
 
   /** Prompt for an empty directory and initialize a new data folder there. */
@@ -116,15 +108,15 @@ export class FolderController {
   /** Prompt for an existing data folder and open it. */
   async open(): Promise<void> {
     const path = await this.deps.pickFolder('open');
-    if (path === null) {
+    if (path === null || this.quitting) {
       return;
     }
-    await this.openPath(path);
+    await this.runExclusive(() => this.openPathInternal(path));
   }
 
   /** Open a specific recent folder path without showing the directory picker. */
   async openRecent(path: string): Promise<void> {
-    await this.openPath(path);
+    await this.runExclusive(() => this.openPathInternal(path));
   }
 
   /** Prompt for an empty directory and migrate the legacy `mutumcash.db` into it. */
@@ -149,25 +141,7 @@ export class FolderController {
    * `conflict` state, prompts first and returns `false` if the user cancels.
    */
   async close(): Promise<boolean> {
-    const session = this.currentSession;
-    if (session === null) {
-      return true;
-    }
-
-    const status = session.status;
-    if (status.state === 'error' || status.state === 'conflict') {
-      const choice = await this.deps.askCloseUnpublished();
-      if (choice === 'cancel') {
-        return false;
-      }
-    }
-
-    await session.close();
-    if (this.currentSession === session) {
-      this.currentSession = null;
-    }
-    await this.emitState();
-    return true;
+    return this.runExclusive(() => this.closeInternal());
   }
 
   /** Trigger an immediate publish on the active session, if any. */
@@ -196,6 +170,7 @@ export class FolderController {
 
   /** Close any active session for app shutdown using `QUIT_TIMEOUT_MS` without prompting. */
   async quit(): Promise<void> {
+    this.quitting = true;
     const session = this.currentSession;
     if (!session) {
       return;
@@ -204,37 +179,108 @@ export class FolderController {
     await session.close({ timeoutMs: QUIT_TIMEOUT_MS });
   }
 
+  private async startupInternal(): Promise<void> {
+    if (this.quitting || this.currentSession !== null) {
+      return;
+    }
+    const list = await this.recents();
+    const first = list[0];
+    if (!first || !first.available) {
+      await this.emitState();
+      return;
+    }
+
+    const res = await openFolder(first.path, this.deps, this.deps.ask);
+    if (this.quitting) {
+      if (res.kind === 'ok') {
+        await this.discardOpenFolder(res.folder);
+      }
+      return;
+    }
+    if (res.kind !== 'ok') {
+      if (res.kind !== 'cancelled') {
+        this.deps.showError(`folder.errors.${res.kind}`);
+      }
+      await this.emitState();
+      return;
+    }
+
+    await this.activateFolder(res.folder, res.publishNow);
+  }
+
+  private async closeInternal(): Promise<boolean> {
+    const session = this.currentSession;
+    if (session === null) {
+      return true;
+    }
+
+    const status = session.status;
+    if (status.state === 'error' || status.state === 'conflict') {
+      const choice = await this.deps.askCloseUnpublished();
+      if (choice === 'cancel') {
+        return false;
+      }
+    }
+
+    await session.close();
+    if (this.currentSession === session) {
+      this.currentSession = null;
+    }
+    await this.emitState();
+    return true;
+  }
+
   private async createOrMigrate(
     run: (
       path: string,
     ) => Promise<{ kind: 'ok'; folder: OpenFolder } | { kind: 'notEmpty' }>,
   ): Promise<void> {
     const path = await this.deps.pickFolder('create');
-    if (path === null) {
+    if (path === null || this.quitting) {
       return;
     }
-    if (!(await this.close())) {
-      return;
-    }
-    const res = await run(path);
-    if (res.kind !== 'ok') {
-      this.deps.showError(`folder.errors.${res.kind}`);
-      return;
-    }
-    await this.activateFolder(res.folder, false);
+    await this.runExclusive(async () => {
+      if (this.quitting) {
+        return;
+      }
+      if (!(await this.closeInternal())) {
+        return;
+      }
+      const res = await run(path);
+      if (this.quitting) {
+        if (res.kind === 'ok') {
+          await this.discardOpenFolder(res.folder);
+        }
+        return;
+      }
+      if (res.kind !== 'ok') {
+        this.deps.showError(`folder.errors.${res.kind}`);
+        return;
+      }
+      await this.activateFolder(res.folder, false);
+    });
   }
 
-  private async openPath(path: string): Promise<void> {
+  private async openPathInternal(path: string): Promise<void> {
+    if (this.quitting) {
+      return;
+    }
     if (
       this.currentSession !== null &&
       (await isSamePath(this.currentSession.folder.path, path))
     ) {
       return;
     }
-    if (!(await this.close())) {
+    if (!(await this.closeInternal())) {
       return;
     }
     const res = await openFolder(path, this.deps, this.deps.ask);
+    if (this.quitting) {
+      if (res.kind === 'ok') {
+        await this.discardOpenFolder(res.folder);
+      }
+      return;
+    }
     if (res.kind !== 'ok') {
       if (res.kind !== 'cancelled') {
         this.deps.showError(`folder.errors.${res.kind}`);
@@ -242,6 +288,13 @@ export class FolderController {
       return;
     }
     await this.activateFolder(res.folder, res.publishNow);
+  }
+
+  private async discardOpenFolder(folder: OpenFolder): Promise<void> {
+    if (folder.db.$client.open) {
+      folder.db.$client.close();
+    }
+    await removeLock(folder.path, this.deps.machine.machineId).catch(() => {});
   }
 
   private async activateFolder(
@@ -255,13 +308,13 @@ export class FolderController {
         this.deps.now(),
       );
     } catch (err) {
-      if (folder.db.$client.open) {
-        folder.db.$client.close();
-      }
-      await removeLock(folder.path, this.deps.machine.machineId).catch(
-        () => {},
-      );
+      await this.discardOpenFolder(folder);
       throw err;
+    }
+
+    if (this.quitting) {
+      await this.discardOpenFolder(folder);
+      return;
     }
 
     const session = new FolderSession(folder, this.deps, {

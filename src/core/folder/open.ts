@@ -178,9 +178,11 @@ async function detectCopyOrMove(
     const realNewPath = await realpath(path);
     const realOldPath = await safeRealpath(state.folderPath);
     if (realOldPath !== realNewPath) {
-      const oldManifest = await readManifest(state.folderPath);
+      const oldManifest = await readManifest(state.folderPath).catch(
+        () => null,
+      );
       if (
-        oldManifest.kind === 'ok' &&
+        oldManifest?.kind === 'ok' &&
         oldManifest.manifest.folderId === folderId
       ) {
         folderId = randomUUID();

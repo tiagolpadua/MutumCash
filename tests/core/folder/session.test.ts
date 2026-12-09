@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
@@ -691,6 +691,172 @@ describe('FolderSession', () => {
 
     expect(session.db.$client.open).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
+    expect(onExternalChange).not.toHaveBeenCalled();
+  });
+
+  test('folder deleted while open enters error and retries with backoff until restored', async () => {
+    const { folder, deps } = await createAndOpen();
+    const spy = makePublishSpy();
+    const session = new FolderSession(folder, deps, {
+      publishFn: spy.fn,
+    });
+    sessions.push(session);
+
+    const backupCopy = join(root, 'BackupCopy');
+    await cp(folderDir, backupCopy, { recursive: true });
+
+    session.db
+      .insert(accounts)
+      .values({
+        name: 'WhileUnmounted',
+        type: 'checking',
+        initialBalanceMinor: 555,
+      })
+      .run();
+
+    await rm(folderDir, { recursive: true, force: true });
+    session.markChanged();
+    await vi.advanceTimersByTimeAsync(PUBLISH_DEBOUNCE_MS);
+    await spy.waitForCallCount(1);
+
+    expect(spy.results[0]?.kind).toBe('error');
+    expect(session.status).toMatchObject({
+      state: 'error',
+      lastSavedAt: '2026-12-09T12:00:00.000Z',
+    });
+
+    // Retry #1 at +5s still errors while folder is gone
+    await vi.advanceTimersByTimeAsync(RETRY_BASE_MS);
+    await spy.waitForCallCount(2);
+    expect(spy.results[1]?.kind).toBe('error');
+    expect(session.status.state).toBe('error');
+
+    // Restore folder before retry #2 (+10s)
+    await cp(backupCopy, folderDir, { recursive: true });
+    currentTime = new Date('2026-12-09T12:00:20.000Z');
+    await vi.advanceTimersByTimeAsync(RETRY_BASE_MS * 2);
+    await spy.waitForCallCount(3);
+
+    expect(spy.results[2]).toMatchObject({ kind: 'published', revision: 2 });
+    expect(session.status).toEqual({
+      state: 'saved',
+      at: '2026-12-09T12:00:20.000Z',
+    });
+  });
+
+  test.skipIf(process.platform === 'win32')(
+    'folder chmod 0o000 while open enters error and retries with backoff until restored',
+    async () => {
+      const { folder, deps } = await createAndOpen();
+      const spy = makePublishSpy();
+      const session = new FolderSession(folder, deps, {
+        publishFn: spy.fn,
+      });
+      sessions.push(session);
+
+      session.db
+        .insert(accounts)
+        .values({
+          name: 'WhileChmod000',
+          type: 'checking',
+          initialBalanceMinor: 333,
+        })
+        .run();
+
+      await chmod(folderDir, 0o000);
+      session.markChanged();
+      await vi.advanceTimersByTimeAsync(PUBLISH_DEBOUNCE_MS);
+      await spy.waitForCallCount(1);
+
+      expect(spy.results[0]?.kind).toBe('error');
+      expect(session.status.state).toBe('error');
+
+      // Retry #1 at +5s still errors
+      await vi.advanceTimersByTimeAsync(RETRY_BASE_MS);
+      await spy.waitForCallCount(2);
+      expect(spy.results[1]?.kind).toBe('error');
+
+      // Restore permissions before retry #2 (+10s)
+      await chmod(folderDir, 0o755);
+      currentTime = new Date('2026-12-09T12:00:20.000Z');
+      await vi.advanceTimersByTimeAsync(RETRY_BASE_MS * 2);
+      await spy.waitForCallCount(3);
+
+      expect(spy.results[2]).toMatchObject({ kind: 'published', revision: 2 });
+      expect(session.status).toEqual({
+        state: 'saved',
+        at: '2026-12-09T12:00:20.000Z',
+      });
+    },
+  );
+
+  test('resolveConflict useFolder leaves currentDb open and usable if staging copy fails', async () => {
+    const { folder, deps } = await createAndOpen();
+    const onExternalChange = vi.fn<() => void>();
+    const spy = makePublishSpy();
+    const session = new FolderSession(folder, deps, {
+      onExternalChange,
+      publishFn: spy.fn,
+    });
+    sessions.push(session);
+
+    const otherDbPath = join(root, 'other-stage-fail.db');
+    const otherDb = openDb(otherDbPath, 'drizzle');
+    otherDb
+      .insert(accounts)
+      .values({
+        name: 'FromOtherMac',
+        type: 'checking',
+        initialBalanceMinor: 777,
+      })
+      .run();
+    const folderDbSnap = join(root, 'other-stage-fail-snap.db');
+    const newSha = await snapshotDb(otherDb, folderDbSnap);
+    otherDb.$client.close();
+
+    await copyFileAtomic(folderDbSnap, join(folderDir, DB_FILE));
+    const manifestRes = await readManifest(folderDir);
+    if (manifestRes.kind !== 'ok') throw new Error('expected manifest');
+    await writeManifest(folderDir, {
+      ...manifestRes.manifest,
+      revision: 2,
+      publishedAt: '2026-12-09T12:07:00.000Z',
+      publishedBy: {
+        machineId: '22222222-2222-4222-8222-222222222222',
+        machineName: 'LaptopB',
+      },
+      sha256: newSha,
+    });
+
+    session.db
+      .insert(accounts)
+      .values({ name: 'KeepIntact', type: 'wallet', initialBalanceMinor: 111 })
+      .run();
+    session.markChanged();
+    await vi.advanceTimersByTimeAsync(PUBLISH_DEBOUNCE_MS);
+    await spy.waitForCallCount(1);
+    expect(session.status.state).toBe('conflict');
+
+    // Block staging copy by placing a directory at incoming.db.tmp
+    const blockingTmp = join(folder.cacheDir, 'incoming.db.tmp');
+    await mkdir(blockingTmp, { recursive: true });
+    try {
+      await expect(session.resolveConflict('useFolder')).rejects.toThrow(
+        /EISDIR|illegal operation/i,
+      );
+    } finally {
+      await rm(blockingTmp, { recursive: true, force: true });
+    }
+
+    expect(session.db.$client.open).toBe(true);
+    expect(
+      session.db
+        .select()
+        .from(accounts)
+        .all()
+        .map((a) => a.name),
+    ).toEqual(['KeepIntact']);
+    expect(session.status.state).toBe('conflict');
     expect(onExternalChange).not.toHaveBeenCalled();
   });
 });

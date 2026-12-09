@@ -74,10 +74,14 @@ export async function readManifest(
   try {
     raw = await readFile(manifestPath(folder), 'utf8');
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT') {
       return { kind: 'missing' };
     }
-    return { kind: 'invalid' };
+    if (code === 'EISDIR') {
+      return { kind: 'invalid' };
+    }
+    throw err;
   }
 
   let parsed: unknown;
