@@ -1,5 +1,5 @@
 import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '@renderer/components/ui/button';
@@ -22,12 +22,21 @@ const ICONS: Record<ThemeSource, LucideIcon> = {
 export function ThemeToggle(): React.JSX.Element {
   const { t } = useTranslation();
   const [source, setSource] = useState<ThemeSource>('system');
+  const seqRef = useRef(0);
+  const committedRef = useRef<ThemeSource>('system');
 
   useEffect(() => {
     let active = true;
-    void window.api.theme.get().then((current) => {
-      if (active && isThemeSource(current)) setSource(current);
-    });
+    const seq = seqRef.current;
+    void window.api.theme
+      .get()
+      .then((current) => {
+        if (active && seqRef.current === seq && isThemeSource(current)) {
+          committedRef.current = current;
+          setSource(current);
+        }
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -35,12 +44,21 @@ export function ThemeToggle(): React.JSX.Element {
 
   const handleValueChange = (value: string): void => {
     if (!isThemeSource(value)) return;
-    const previous = source;
+    const seq = ++seqRef.current;
     setSource(value);
-    void window.api.theme.set(value).catch(() => {
-      setSource(previous);
-      toast.error(t('theme.saveError'));
-    });
+    void window.api.theme
+      .set(value)
+      .then(() => {
+        if (seqRef.current === seq) {
+          committedRef.current = value;
+        }
+      })
+      .catch(() => {
+        if (seqRef.current === seq) {
+          setSource(committedRef.current);
+          toast.error(t('theme.saveError'));
+        }
+      });
   };
 
   const Icon = ICONS[source];
@@ -49,7 +67,12 @@ export function ThemeToggle(): React.JSX.Element {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={ariaLabel}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={ariaLabel}
+          title={t('theme.label')}
+        >
           <Icon />
         </Button>
       </DropdownMenuTrigger>
