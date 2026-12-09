@@ -96,7 +96,7 @@ Calcule os saldos com SQL (`SUM`) em vez de guardar o valor pronto, pelo menos n
 
 ## 6. Ferramentas
 
-- **Vitest** para os services e repositories (SQLite em memória, `:memory:`).
+- **Vitest** para os services (SQLite em memória, `:memory:`).
 - **Playwright** (`_electron`) para testes de ponta a ponta.
 - **oxlint** e **oxfmt** para lint e formatação (`npm run lint`, `npm run lint:fix`).
 - Para importar extratos **OFX/CSV**: um parser de OFX e o `papaparse` para CSV.
@@ -125,4 +125,4 @@ No pacote final, o `better-sqlite3` fica em `app.asar.unpacked` (`asarUnpack`) e
 
 ## Resumo
 
-electron-vite + electron-builder como base. No renderer: React 19, shadcn/ui + Tailwind, TanStack Query/Table/Router, react-hook-form + zod e Recharts. Um núcleo Node (`src/core/`) com services e **SQLite via better-sqlite3 + Drizzle** em `userData`, exposto por um contrato único (`src/shared/api.ts`) que o renderer acessa por IPC tipado através do preload e que outros canais (MCP, CLI) poderão reaproveitar.
+electron-vite + electron-builder como base. No renderer: React 19, shadcn/ui + Tailwind, TanStack Query/Table e React Router, react-hook-form + zod e Recharts. Um núcleo Node (`src/core/`) com services e **SQLite via better-sqlite3 + Drizzle** em `userData`, exposto por um contrato único (`src/shared/api.ts`) que o renderer acessa por IPC tipado através do preload e que outros canais (MCP, CLI) poderão reaproveitar.

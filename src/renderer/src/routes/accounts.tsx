@@ -117,7 +117,7 @@ export function AccountsRoute(): React.JSX.Element {
                   {formatCents(account.currentBalanceCents)}
                 </TableCell>
                 <TableCell>
-                  <DropdownMenu>
+                  <DropdownMenu modal={false}>
                     <DropdownMenuTrigger asChild>
                       <Button
                         variant="ghost"

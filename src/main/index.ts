@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron';
+import { app, dialog, shell, BrowserWindow, ipcMain } from 'electron';
 import { openDb, type Db } from '@core/db/client';
 import { watchExternalChanges } from '@core/watch';
 import { DATA_CHANGED_CHANNEL, registerIpc } from './ipc';
@@ -36,8 +36,11 @@ function createWindow(): void {
     win.show();
   });
 
+  // Roteamento é por hash (não dispara will-navigate): bloqueia qualquer navegação.
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+
   win.webContents.setWindowOpenHandler((details) => {
-    shell.openExternal(details.url);
+    if (details.url.startsWith('https:')) void shell.openExternal(details.url);
     return { action: 'deny' };
   });
 
@@ -53,33 +56,51 @@ function createWindow(): void {
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
-app.whenReady().then(() => {
-  // Set app user model id for windows
-  electronApp.setAppUserModelId('com.mutumcash.app');
+app
+  .whenReady()
+  .then(() => {
+    // Set app user model id for windows
+    electronApp.setAppUserModelId('com.mutumcash.app');
 
-  // Default open or close DevTools by F12 in development
-  // and ignore CommandOrControl + R in production.
-  // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
-  app.on('browser-window-created', (_, window) => {
-    optimizer.watchWindowShortcuts(window);
-  });
+    // Default open or close DevTools by F12 in development
+    // and ignore CommandOrControl + R in production.
+    // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
+    app.on('browser-window-created', (_, window) => {
+      optimizer.watchWindowShortcuts(window);
+    });
 
-  db = openDb(dbPath(), migrationsPath());
-  registerIpc(ipcMain, db);
-  stopWatch = watchExternalChanges(db, () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send(DATA_CHANGED_CHANNEL);
+    try {
+      db = openDb(dbPath(), migrationsPath());
+    } catch (e) {
+      dialog.showErrorBox(
+        'MutumCash',
+        `Não foi possível abrir o banco de dados: ${e instanceof Error ? e.message : String(e)}`,
+      );
+      app.quit();
+      return;
     }
-  });
+    registerIpc(ipcMain, db);
+    stopWatch = watchExternalChanges(db, () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(DATA_CHANGED_CHANNEL);
+      }
+    });
 
-  createWindow();
+    createWindow();
 
-  app.on('activate', function () {
-    // On macOS it's common to re-create a window in the app when the
-    // dock icon is clicked and there are no other windows open.
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    app.on('activate', function () {
+      // On macOS it's common to re-create a window in the app when the
+      // dock icon is clicked and there are no other windows open.
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  })
+  .catch((e: unknown) => {
+    dialog.showErrorBox(
+      'MutumCash',
+      `Erro ao iniciar: ${e instanceof Error ? e.message : String(e)}`,
+    );
+    app.quit();
   });
-});
 
 // Quit when all windows are closed, except on macOS. There, it's common
 // for applications and their menu bar to stay active until the user quits

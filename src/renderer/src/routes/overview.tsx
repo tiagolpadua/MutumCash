@@ -35,11 +35,20 @@ const RED = 'text-red-600 dark:text-red-400';
 export function OverviewRoute(): React.JSX.Element {
   const month = useUiStore((s) => s.month);
   const [creating, setCreating] = useState(false);
-  const { data: summary, isLoading: summaryLoading } = useMonthSummary(month);
+  const {
+    data: summary,
+    isLoading: summaryLoading,
+    isError: summaryError,
+  } = useMonthSummary(month);
   const { data: accounts, isLoading: accountsLoading } = useAccounts(false);
-  const { data: transactions, isLoading: txLoading } = useTransactions(month);
+  const { data: allAccounts, isLoading: allLoading } = useAccounts(true);
+  const {
+    data: transactions,
+    isLoading: txLoading,
+    isError: txError,
+  } = useTransactions(month);
 
-  const noAccounts = !accountsLoading && (accounts?.length ?? 0) === 0;
+  const noAccounts = !allLoading && (allAccounts?.length ?? 0) === 0;
   const recent = (transactions ?? []).slice(0, 5);
 
   return (
@@ -58,7 +67,11 @@ export function OverviewRoute(): React.JSX.Element {
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-3">
-            {summaryLoading || !summary ? (
+            {summaryError ? (
+              <p className="text-sm text-muted-foreground sm:col-span-3">
+                Não foi possível carregar os dados.
+              </p>
+            ) : summaryLoading || !summary ? (
               <>
                 <Skeleton className="h-24" />
                 <Skeleton className="h-24" />
@@ -85,7 +98,7 @@ export function OverviewRoute(): React.JSX.Element {
             )}
           </div>
 
-          {summaryLoading || !summary ? (
+          {summaryError ? null : summaryLoading || !summary ? (
             <Skeleton className="h-5 w-96 max-w-full" />
           ) : (
             <p className="text-sm text-muted-foreground">
@@ -158,7 +171,11 @@ export function OverviewRoute(): React.JSX.Element {
                 </Link>
               </CardHeader>
               <CardContent>
-                {txLoading ? (
+                {txError ? (
+                  <p className="text-sm text-muted-foreground">
+                    Não foi possível carregar os dados.
+                  </p>
+                ) : txLoading ? (
                   <Skeleton className="h-24 w-full" />
                 ) : recent.length === 0 ? (
                   <p className="text-sm text-muted-foreground">

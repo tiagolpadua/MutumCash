@@ -1,5 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { HashRouter, Route, Routes } from 'react-router';
 import { AppSidebar } from '@renderer/components/AppSidebar';
 import { MonthPicker } from '@renderer/components/MonthPicker';
@@ -39,6 +44,9 @@ function App(): React.JSX.Element {
   const [queryClient] = useState(
     () =>
       new QueryClient({
+        queryCache: new QueryCache({
+          onError: (e) => void toast.error(e.message),
+        }),
         defaultOptions: { queries: { staleTime: 30_000, retry: false } },
       }),
   );

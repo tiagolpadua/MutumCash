@@ -19,7 +19,7 @@ export function MonthPicker(): React.JSX.Element {
       >
         <ChevronLeft />
       </Button>
-      <span className="min-w-44 text-center text-lg font-medium capitalize">
+      <span className="min-w-44 text-center text-lg font-medium">
         {formatMonthLabel(month)}
       </span>
       <Button

@@ -20,6 +20,18 @@ const mk = (initialBalanceCents = 0) =>
   createAccount(db, { name: 'Nubank', type: 'checking', initialBalanceCents });
 
 describe('accounts', () => {
+  test('lista ordenada por nome sem diferenciar maiúsculas', () => {
+    for (const name of ['banco', 'Zeta', 'Alfa', 'caixa']) {
+      createAccount(db, { name, type: 'checking', initialBalanceCents: 0 });
+    }
+    expect(listAccounts(db, {}).map((a) => a.name)).toEqual([
+      'Alfa',
+      'banco',
+      'caixa',
+      'Zeta',
+    ]);
+  });
+
   test('saldo atual considera só pagos, inclusive com data futura', () => {
     const a = mk(10_000);
     insertTx(db, {

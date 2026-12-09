@@ -1,6 +1,6 @@
 import { tableFeatures, useTable, type ColumnDef } from '@tanstack/react-table';
 import { MoreHorizontal, Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { formatCents } from '@shared/money';
 import type {
@@ -67,11 +67,12 @@ export function TransactionsRoute(): React.JSX.Element {
   const [sheet, setSheet] = useState<SheetState>({ mode: 'closed' });
   const [toDelete, setToDelete] = useState<TransactionRow | null>(null);
 
-  const { data: accounts = [] } = useAccounts(false);
-  const { data: transactions, isLoading } = useTransactions(
-    month,
-    accountFilter,
-  );
+  const { data: accounts = [], isSuccess: accountsLoaded } = useAccounts(false);
+  const {
+    data: transactions,
+    isLoading,
+    isError,
+  } = useTransactions(month, accountFilter);
   const { data: summary } = useMonthSummary(month, accountFilter);
 
   const togglePaid = useApiMutation('transactions.togglePaid');
@@ -81,6 +82,16 @@ export function TransactionsRoute(): React.JSX.Element {
 
   const activeAccounts = accounts.filter((a) => !a.archived);
   const noAccount = activeAccounts.length === 0;
+
+  useEffect(() => {
+    if (
+      accountsLoaded &&
+      accountFilter !== null &&
+      !activeAccounts.some((a) => a.id === accountFilter)
+    ) {
+      setAccountFilter(null);
+    }
+  }, [accountsLoaded, accountFilter, activeAccounts, setAccountFilter]);
   const hint = noAccount ? 'Crie uma conta primeiro' : undefined;
 
   const toggle = togglePaid.mutate;
@@ -132,7 +143,7 @@ export function TransactionsRoute(): React.JSX.Element {
         header: () => null,
         cell: ({ row }) => (
           <div onClick={(e) => e.stopPropagation()}>
-            <DropdownMenu>
+            <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
@@ -210,7 +221,11 @@ export function TransactionsRoute(): React.JSX.Element {
         </div>
       </div>
 
-      {isLoading ? (
+      {isError ? (
+        <div className="rounded-lg border border-dashed py-16 text-center text-muted-foreground">
+          Não foi possível carregar os dados.
+        </div>
+      ) : isLoading ? (
         <Skeleton className="h-40 w-full" />
       ) : !transactions || transactions.length === 0 ? (
         <div className="rounded-lg border border-dashed py-16 text-center text-muted-foreground">

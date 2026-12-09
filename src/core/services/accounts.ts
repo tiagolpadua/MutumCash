@@ -53,7 +53,7 @@ export function listAccounts(
     .from(accounts)
     .leftJoin(paidSum, eq(paidSum.accountId, accounts.id));
   return (input.includeArchived ? q : q.where(eq(accounts.archived, false)))
-    .orderBy(asc(accounts.name), asc(accounts.id))
+    .orderBy(sql`${accounts.name} collate nocase`, asc(accounts.id))
     .all();
 }
 
