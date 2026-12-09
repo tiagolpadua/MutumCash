@@ -1,8 +1,21 @@
-import { app, dialog, shell, BrowserWindow, ipcMain } from 'electron';
+import {
+  app,
+  dialog,
+  shell,
+  BrowserWindow,
+  ipcMain,
+  nativeTheme,
+} from 'electron';
 import { openDb, type Db } from '@core/db/client';
 import { watchExternalChanges } from '@core/watch';
 import { DATA_CHANGED_CHANNEL, registerIpc } from './ipc';
-import { dbPath, migrationsPath } from './paths';
+import { dbPath, migrationsPath, themePath } from './paths';
+import {
+  loadTheme,
+  registerThemeIpc,
+  saveTheme,
+  windowBackground,
+} from './theme';
 import { join } from 'path';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import icon from '../../resources/icon.png?asset';
@@ -19,6 +32,7 @@ function createWindow(): void {
     height: 800,
     show: false,
     autoHideMenuBar: true,
+    backgroundColor: windowBackground(nativeTheme.shouldUseDarkColors),
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -84,6 +98,12 @@ app
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send(DATA_CHANGED_CHANNEL);
       }
+    });
+
+    nativeTheme.themeSource = loadTheme(themePath());
+    registerThemeIpc(ipcMain, {
+      native: nativeTheme,
+      save: (s) => saveTheme(themePath(), s),
     });
 
     createWindow();

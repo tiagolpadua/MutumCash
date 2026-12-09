@@ -11,3 +11,8 @@ export function migrationsPath(): string {
     ? join(app.getAppPath(), 'drizzle')
     : join(process.resourcesPath, 'drizzle');
 }
+
+/** Path to the persisted theme preference file in Electron userData. */
+export function themePath(): string {
+  return join(app.getPath('userData'), 'theme.json');
+}
