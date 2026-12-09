@@ -36,6 +36,8 @@
     "backupNewerSchema": "This backup was created by a newer version of MutumCash",
     "backupNewerFormat": "This backup uses a newer format that this version of MutumCash cannot open",
     "backupWriteFailed": "Could not write the backup file to {{path}}",
+    "backupSafetyFailed": "Could not create a safety backup before restoring. Your current data was not changed.",
+    "inspectionExpired": "This backup preview has expired. Select the backup again to restore it.",
     "restoreFailed": "Could not restore the backup. Your previous data was kept.",
     "restoreDuringConflict": "Resolve the sync conflict before restoring a backup"
   },

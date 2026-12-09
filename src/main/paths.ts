@@ -17,3 +17,18 @@ export function migrationsPath(): string {
 export function themePath(): string {
   return join(userDataPath(), 'theme.json');
 }
+
+/** Default root directory for automatic and manual backups (created on demand). */
+export function defaultBackupDir(): string {
+  return join(userDataPath(), 'backups');
+}
+
+/** Path to the per-install backup preferences file in Electron userData. */
+export function backupConfigPath(): string {
+  return join(userDataPath(), 'backup-config.json');
+}
+
+/** Root directory for temporary extracted databases during restore inspection. */
+export function inspectWorkRoot(): string {
+  return join(userDataPath(), 'restore-inspect');
+}

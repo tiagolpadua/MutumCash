@@ -12,10 +12,17 @@ import { join } from 'node:path';
 import { electronApp, is, optimizer } from '@electron-toolkit/utils';
 import { loadMachine } from '@core/folder/machine';
 import type { Answers, Ask, Question } from '@core/folder/open';
+import { latestMigration } from '@core/folder/snapshot';
 import { invokeTyped } from '@core/invoke';
 import type { FolderState } from '@shared/folder';
 import { matchLanguage } from '@shared/i18n';
 import icon from '../../resources/icon.png?asset';
+import {
+  BACKUP_CHANGED_CHANNEL,
+  createBackupController,
+  registerBackupIpc,
+  type BackupController,
+} from './backup';
 import {
   FOLDER_CHANGED_CHANNEL,
   FolderController,
@@ -24,7 +31,14 @@ import {
 import { createMainI18n, type MainI18n } from './i18n';
 import { DATA_CHANGED_CHANNEL, registerIpc } from './ipc';
 import { buildMenuTemplate, type MenuActions } from './menu';
-import { migrationsPath, themePath, userDataPath } from './paths';
+import {
+  backupConfigPath,
+  defaultBackupDir,
+  inspectWorkRoot,
+  migrationsPath,
+  themePath,
+  userDataPath,
+} from './paths';
 import {
   loadTheme,
   registerThemeIpc,
@@ -34,6 +48,7 @@ import {
 
 let mainWindow: BrowserWindow | null = null;
 let controller: FolderController | null = null;
+let backupController: BackupController | null = null;
 let quitInFlight = false;
 let quitDone = false;
 
@@ -104,6 +119,36 @@ function createAsk(i18n: MainI18n): Ask {
 async function pickFolder(): Promise<string | null> {
   const options: Electron.OpenDialogOptions = {
     properties: ['openDirectory', 'createDirectory'],
+  };
+  const result =
+    mainWindow && !mainWindow.isDestroyed()
+      ? await dialog.showOpenDialog(mainWindow, options)
+      : await dialog.showOpenDialog(options);
+  if (result.canceled || result.filePaths.length === 0) {
+    return null;
+  }
+  return result.filePaths[0] ?? null;
+}
+
+async function saveZip(defaultName: string): Promise<string | null> {
+  const options: Electron.SaveDialogOptions = {
+    defaultPath: defaultName,
+    filters: [{ name: 'MutumCash Backup', extensions: ['zip'] }],
+  };
+  const result =
+    mainWindow && !mainWindow.isDestroyed()
+      ? await dialog.showSaveDialog(mainWindow, options)
+      : await dialog.showSaveDialog(options);
+  if (result.canceled || !result.filePath) {
+    return null;
+  }
+  return result.filePath;
+}
+
+async function openZip(): Promise<string | null> {
+  const options: Electron.OpenDialogOptions = {
+    properties: ['openFile'],
+    filters: [{ name: 'MutumCash Backup', extensions: ['zip'] }],
   };
   const result =
     mainWindow && !mainWindow.isDestroyed()
@@ -227,6 +272,8 @@ app
       Menu.setApplicationMenu(Menu.buildFromTemplate(template));
     };
 
+    let backup: BackupController | null = null;
+
     const folderController = new FolderController({
       userData,
       migrationsFolder: migrationsPath(),
@@ -267,6 +314,7 @@ app
           mainWindow.webContents.send(DATA_CHANGED_CHANNEL);
         }
       },
+      onSessionChange: (s) => backup?.onSessionChange(s),
       reveal: (folderPath) => {
         void shell.openPath(folderPath).then((err) => {
           if (err) {
@@ -277,8 +325,34 @@ app
     });
     controller = folderController;
 
-    registerIpc(ipcMain, () => folderController.session);
+    const activeBackup = createBackupController({
+      folders: folderController,
+      appVersion: app.getVersion(),
+      appSchemaVersion: latestMigration(migrationsPath()),
+      now: () => new Date(),
+      paths: {
+        defaultBackupDir: defaultBackupDir(),
+        configFile: backupConfigPath(),
+        inspectRoot: inspectWorkRoot(),
+      },
+      dialogs: { saveZip, openZip, pickFolder },
+      notify: () => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send(BACKUP_CHANGED_CHANNEL);
+        }
+      },
+    });
+    backup = activeBackup;
+    backupController = activeBackup;
+
+    registerIpc(
+      ipcMain,
+      () => folderController.session,
+      (s) => activeBackup.context(s),
+    );
     registerFolderIpc(ipcMain, folderController);
+    registerBackupIpc(ipcMain, activeBackup);
+    activeBackup.start();
 
     await folderController.startup();
     createWindow();
@@ -310,6 +384,7 @@ app.on('before-quit', (e) => {
     return;
   }
   quitInFlight = true;
+  backupController?.stop();
   void controller
     .quit()
     .catch((err) => {

@@ -38,3 +38,25 @@ export interface BackupList {
   isDefaultDir: boolean;
   backups: BackupEntry[];
 }
+
+export interface BackupConfig {
+  backupDir: string | null;
+  autoBackup: boolean;
+}
+
+export type AutoBackupResult =
+  | { ok: true; path: string; at: string }
+  | {
+      ok: false;
+      key: string;
+      params: Record<string, string | number>;
+      at: string;
+    };
+
+export interface BackupInspectionSummary {
+  token: string;
+  manifest: BackupManifest;
+  counts: { accounts: number; transactions: number };
+  fileName: string;
+  sameFolder: boolean;
+}
