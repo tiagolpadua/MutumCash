@@ -1,0 +1,103 @@
+import { describe, expect, test } from 'vitest';
+import { z } from 'zod';
+import { api, type OpName } from '@shared/api';
+import { MAX_CENTS } from '@shared/money';
+
+const validTx = {
+  kind: 'expense',
+  description: 'Mercado',
+  amountCents: 1500,
+  date: '2026-12-08',
+  paid: true,
+  accountId: 1,
+};
+
+const parse = (name: string, input: unknown) =>
+  api[name as OpName].input.safeParse(input);
+
+describe('contrato de operações', () => {
+  test('12 operações, todas com descrição', () => {
+    expect(Object.keys(api)).toHaveLength(12);
+    for (const op of Object.values(api))
+      expect(op.description.trim().length).toBeGreaterThan(20);
+  });
+
+  test('toda entrada converte para JSON Schema', () => {
+    for (const op of Object.values(api))
+      expect(() => z.toJSONSchema(op.input)).not.toThrow();
+  });
+
+  test('destrutivas', () =>
+    expect(
+      Object.entries(api)
+        .filter(([, o]) => o.destructive)
+        .map(([k]) => k)
+        .sort(),
+    ).toEqual(['accounts.delete', 'transactions.delete']));
+
+  test.each([
+    ['transactions.list', { month: '2026-13' }],
+    ['transactions.create', { ...validTx, date: '2026-02-30' }],
+    ['transactions.create', { ...validTx, description: '   ' }],
+    ['transactions.create', { ...validTx, amountCents: 0 }],
+    ['transactions.create', { ...validTx, amountCents: -5 }],
+    ['transactions.create', { ...validTx, amountCents: 1.5 }],
+    ['transactions.create', { ...validTx, amountCents: MAX_CENTS + 1 }],
+    [
+      'accounts.create',
+      { name: '  ', type: 'checking', initialBalanceCents: 0 },
+    ],
+    ['accounts.create', { name: 'A', type: 'x', initialBalanceCents: 0 }],
+    [
+      'accounts.create',
+      { name: 'A', type: 'checking', initialBalanceCents: 0, color: 'red' },
+    ],
+    ['accounts.delete', { id: 0 }],
+    ['summary.month', { month: '26-1' }],
+  ])('%s rejeita entrada inválida', (name, input) => {
+    expect(parse(name, input).success).toBe(false);
+  });
+
+  test('saldo inicial negativo é aceito', () => {
+    expect(
+      parse('accounts.create', {
+        name: 'Conta',
+        type: 'checking',
+        initialBalanceCents: -5000,
+      }).success,
+    ).toBe(true);
+  });
+
+  test('transactions.create aceita entrada válida e limpa o texto', () => {
+    const r = api['transactions.create'].input.safeParse({
+      ...validTx,
+      description: '  Mercado  ',
+    });
+    expect(r.success && r.data.description).toBe('Mercado');
+  });
+
+  test('transactions.update aceita null para limpar categoria e notas', () => {
+    expect(
+      parse('transactions.update', { id: 1, categoryId: null, notes: null })
+        .success,
+    ).toBe(true);
+    expect(parse('transactions.update', { id: 1 }).success).toBe(true);
+    expect(parse('transactions.update', { categoryId: 2 }).success).toBe(false);
+  });
+
+  test('accounts.update é parcial e exige id', () => {
+    expect(parse('accounts.update', { id: 1, name: 'Nova' }).success).toBe(
+      true,
+    );
+    expect(parse('accounts.update', { name: 'Nova' }).success).toBe(false);
+  });
+
+  test('opcionais: includeArchived, kind, accountId', () => {
+    expect(parse('accounts.list', {}).success).toBe(true);
+    expect(parse('categories.list', {}).success).toBe(true);
+    expect(parse('summary.month', { month: '2026-12' }).success).toBe(true);
+    expect(parse('accounts.archive', { id: 1, archived: true }).success).toBe(
+      true,
+    );
+  });
+});
