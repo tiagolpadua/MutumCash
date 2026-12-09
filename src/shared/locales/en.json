@@ -173,5 +173,13 @@
     "noCategory": "No category",
     "received": "Received",
     "paid": "Paid"
+  },
+  "theme": {
+    "label": "Theme",
+    "ariaLabel": "Theme: {{theme}}",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark",
+    "saveError": "Could not change the theme"
   }
 }

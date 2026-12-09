@@ -173,5 +173,13 @@
     "noCategory": "Sem categoria",
     "received": "Recebido",
     "paid": "Pago"
+  },
+  "theme": {
+    "label": "Tema",
+    "ariaLabel": "Tema: {{theme}}",
+    "system": "Sistema",
+    "light": "Claro",
+    "dark": "Escuro",
+    "saveError": "Não foi possível mudar o tema"
   }
 }
