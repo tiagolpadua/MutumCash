@@ -142,5 +142,11 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
 
-# Electron-Forge
+# electron-vite / electron-builder output
 out/
+
+# macOS
+.DS_Store
+
+# Saída antiga do Electron Forge + webpack
+.webpack/
