@@ -1,37 +1,127 @@
 import {
   app,
-  dialog,
-  shell,
   BrowserWindow,
+  dialog,
   ipcMain,
+  Menu,
   nativeTheme,
+  shell,
 } from 'electron';
-import { openDb, type Db } from '@core/db/client';
-import { watchExternalChanges } from '@core/watch';
+import os from 'node:os';
+import { join } from 'node:path';
+import { electronApp, is, optimizer } from '@electron-toolkit/utils';
+import { loadMachine } from '@core/folder/machine';
+import type { Answers, Ask, Question } from '@core/folder/open';
+import { invokeTyped } from '@core/invoke';
+import type { FolderState } from '@shared/folder';
+import { matchLanguage } from '@shared/i18n';
+import icon from '../../resources/icon.png?asset';
+import {
+  FOLDER_CHANGED_CHANNEL,
+  FolderController,
+  registerFolderIpc,
+} from './folder-controller';
+import { createMainI18n, type MainI18n } from './i18n';
 import { DATA_CHANGED_CHANNEL, registerIpc } from './ipc';
-import { dbPath, migrationsPath, themePath } from './paths';
+import { buildMenuTemplate, type MenuActions } from './menu';
+import { migrationsPath, themePath, userDataPath } from './paths';
 import {
   loadTheme,
   registerThemeIpc,
   saveTheme,
   windowBackground,
 } from './theme';
-import { join } from 'path';
-import { electronApp, optimizer, is } from '@electron-toolkit/utils';
-import icon from '../../resources/icon.png?asset';
 
 let mainWindow: BrowserWindow | null = null;
-let db: Db | null = null;
-let stopWatch: (() => void) | null = null;
+let controller: FolderController | null = null;
+let quitInFlight = false;
+let quitDone = false;
+
+function showMessageBox(
+  options: Electron.MessageBoxOptions,
+): Promise<Electron.MessageBoxReturnValue> {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    return dialog.showMessageBox(mainWindow, options);
+  }
+  return dialog.showMessageBox(options);
+}
+
+async function promptQuestion(
+  i18n: MainI18n,
+  q: Question,
+): Promise<Answers[Question['kind']]> {
+  if (q.kind === 'foreignLock') {
+    const time = new Date(q.openedAt).toLocaleString(i18n.language());
+    const { response } = await showMessageBox({
+      type: 'warning',
+      message: i18n.t('folder.dialogs.foreignLock', {
+        machine: q.machineName,
+        time,
+      }),
+      buttons: [i18n.t('folder.dialogs.openAnyway'), i18n.t('common.cancel')],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    return response === 0 ? 'open' : 'cancel';
+  }
+
+  if (q.kind === 'stillSyncing') {
+    const { response } = await showMessageBox({
+      type: 'warning',
+      message: i18n.t('folder.dialogs.stillSyncing'),
+      buttons: [i18n.t('folder.dialogs.retry'), i18n.t('common.cancel')],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    return response === 0 ? 'retry' : 'cancel';
+  }
+
+  const time = new Date(q.folderAt).toLocaleString(i18n.language());
+  const { response } = await showMessageBox({
+    type: 'warning',
+    message: i18n.t('folder.dialogs.conflict', {
+      machine: q.folderBy,
+      time,
+    }),
+    detail: i18n.t('folder.dialogs.loserNote'),
+    buttons: [
+      i18n.t('folder.dialogs.useFolder'),
+      i18n.t('folder.dialogs.keepMine'),
+      i18n.t('common.cancel'),
+    ],
+    defaultId: 2,
+    cancelId: 2,
+  });
+  if (response === 0) return 'useFolder';
+  if (response === 1) return 'keepMine';
+  return 'cancel';
+}
+
+function createAsk(i18n: MainI18n): Ask {
+  return ((q: Question) => promptQuestion(i18n, q)) as Ask;
+}
+
+async function pickFolder(): Promise<string | null> {
+  const options: Electron.OpenDialogOptions = {
+    properties: ['openDirectory', 'createDirectory'],
+  };
+  const result =
+    mainWindow && !mainWindow.isDestroyed()
+      ? await dialog.showOpenDialog(mainWindow, options)
+      : await dialog.showOpenDialog(options);
+  if (result.canceled || result.filePaths.length === 0) {
+    return null;
+  }
+  return result.filePaths[0] ?? null;
+}
 
 function createWindow(): void {
-  // Create the browser window.
   const win = new BrowserWindow({
     title: 'MutumCash',
     width: 1200,
     height: 800,
     show: false,
-    autoHideMenuBar: true,
+    autoHideMenuBar: process.platform === 'darwin',
     backgroundColor: windowBackground(nativeTheme.shouldUseDarkColors),
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
@@ -50,7 +140,7 @@ function createWindow(): void {
     win.show();
   });
 
-  // Roteamento é por hash (não dispara will-navigate): bloqueia qualquer navegação.
+  // Hash-based routing never triggers navigation; block external navigations.
   win.webContents.on('will-navigate', (e) => e.preventDefault());
 
   win.webContents.setWindowOpenHandler((details) => {
@@ -58,8 +148,6 @@ function createWindow(): void {
     return { action: 'deny' };
   });
 
-  // HMR for renderer base on electron-vite cli.
-  // Load the remote URL for development or the local html file for production.
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     win.loadURL(process.env['ELECTRON_RENDERER_URL']);
   } else {
@@ -67,38 +155,18 @@ function createWindow(): void {
   }
 }
 
-// This method will be called when Electron has finished
-// initialization and is ready to create browser windows.
-// Some APIs can only be used after this event occurs.
 app
   .whenReady()
-  .then(() => {
-    // Set app user model id for windows
+  .then(async () => {
     electronApp.setAppUserModelId('com.mutumcash.app');
 
-    // Default open or close DevTools by F12 in development
-    // and ignore CommandOrControl + R in production.
-    // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
     app.on('browser-window-created', (_, window) => {
       optimizer.watchWindowShortcuts(window);
     });
 
-    try {
-      db = openDb(dbPath(), migrationsPath());
-    } catch (e) {
-      dialog.showErrorBox(
-        'MutumCash',
-        `Could not open the database: ${e instanceof Error ? e.message : String(e)}`,
-      );
-      app.quit();
-      return;
-    }
-    registerIpc(ipcMain, db);
-    stopWatch = watchExternalChanges(db, () => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send(DATA_CHANGED_CHANNEL);
-      }
-    });
+    const userData = userDataPath();
+    const machine = await loadMachine(userData, os.hostname());
+    const i18n = createMainI18n(app.getPreferredSystemLanguages());
 
     nativeTheme.themeSource = loadTheme(themePath());
     registerThemeIpc(ipcMain, {
@@ -106,11 +174,116 @@ app
       save: (s) => saveTheme(themePath(), s),
     });
 
+    let menuSeq = 0;
+
+    const handleActionError = (err: unknown): void => {
+      console.error(err);
+      dialog.showErrorBox(
+        i18n.t('common.appName'),
+        err instanceof Error ? err.message : String(err),
+      );
+    };
+
+    const menuActions: MenuActions = {
+      newFolder: () => void folderController.create().catch(handleActionError),
+      openFolder: () => void folderController.open().catch(handleActionError),
+      openRecent: (path) =>
+        void folderController.openRecent(path).catch(handleActionError),
+      clearRecents: () =>
+        void folderController.clearRecents().catch(handleActionError),
+      reveal: () => folderController.reveal(),
+      saveNow: () =>
+        void folderController.publishNow().catch(handleActionError),
+      closeFolder: () => void folderController.close().catch(handleActionError),
+    };
+
+    const rebuildMenu = async (s: FolderState): Promise<void> => {
+      const seq = ++menuSeq;
+      if (s.kind === 'open') {
+        const session = folderController.session;
+        if (session) {
+          const res = invokeTyped(session.db, 'settings.get', {});
+          if (res.ok && res.data?.language) {
+            i18n.setLanguage(res.data.language);
+          }
+        }
+      } else {
+        i18n.setLanguage(matchLanguage(app.getPreferredSystemLanguages()));
+      }
+
+      const recents =
+        s.kind === 'none' ? s.recents : await folderController.recents();
+      if (seq !== menuSeq) {
+        return;
+      }
+
+      const template = buildMenuTemplate({
+        platform: process.platform,
+        t: i18n.t,
+        hasFolder: s.kind === 'open',
+        recents,
+        actions: menuActions,
+      });
+      Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+    };
+
+    const folderController = new FolderController({
+      userData,
+      migrationsFolder: migrationsPath(),
+      machine,
+      appVersion: app.getVersion(),
+      now: () => new Date(),
+      ask: createAsk(i18n),
+      askCloseUnpublished: async () => {
+        const { response } = await showMessageBox({
+          type: 'warning',
+          message: i18n.t('folder.dialogs.closeUnpublished'),
+          buttons: [
+            i18n.t('folder.dialogs.closeAnyway'),
+            i18n.t('common.cancel'),
+          ],
+          defaultId: 1,
+          cancelId: 1,
+        });
+        return response === 0 ? 'close' : 'cancel';
+      },
+      pickFolder: () => pickFolder(),
+      showError: (key) => {
+        dialog.showErrorBox(
+          i18n.t('common.appName'),
+          i18n.t(key, { defaultValue: key }),
+        );
+      },
+      onState: (s) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send(FOLDER_CHANGED_CHANNEL, s);
+        }
+        void rebuildMenu(s).catch((err) => {
+          console.error('Failed to rebuild menu:', err);
+        });
+      },
+      onDataChanged: () => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send(DATA_CHANGED_CHANNEL);
+        }
+      },
+      reveal: (folderPath) => {
+        void shell.openPath(folderPath).then((err) => {
+          if (err) {
+            console.error('Failed to reveal folder:', err);
+          }
+        });
+      },
+    });
+    controller = folderController;
+
+    registerIpc(ipcMain, () => folderController.session);
+    registerFolderIpc(ipcMain, folderController);
+
+    await folderController.startup();
     createWindow();
 
-    app.on('activate', function () {
-      // On macOS it's common to re-create a window in the app when the
-      // dock icon is clicked and there are no other windows open.
+    app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
   })
@@ -122,23 +295,28 @@ app
     app.quit();
   });
 
-// Quit when all windows are closed, except on macOS. There, it's common
-// for applications and their menu bar to stay active until the user quits
-// explicitly with Cmd + Q.
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit();
   }
 });
 
-app.on('before-quit', () => {
-  stopWatch?.();
-  stopWatch = null;
-  if (db) {
-    db.$client.close();
-    db = null;
+app.on('before-quit', (e) => {
+  if (!controller || quitDone) {
+    return;
   }
+  e.preventDefault();
+  if (quitInFlight) {
+    return;
+  }
+  quitInFlight = true;
+  void controller
+    .quit()
+    .catch((err) => {
+      console.error('Error during quit:', err);
+    })
+    .finally(() => {
+      quitDone = true;
+      app.quit();
+    });
 });
-
-// In this file you can include the rest of your app's specific main process
-// code. You can also put them in separate files and require them here.

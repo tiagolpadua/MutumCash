@@ -2,8 +2,9 @@ import { join } from 'path';
 import { app } from 'electron';
 import { is } from '@electron-toolkit/utils';
 
-export function dbPath(): string {
-  return join(app.getPath('userData'), 'mutumcash.db');
+/** Path to Electron's per-user data directory (`machine.json`, `recent.json`, caches). */
+export function userDataPath(): string {
+  return app.getPath('userData');
 }
 
 export function migrationsPath(): string {
@@ -14,5 +15,5 @@ export function migrationsPath(): string {
 
 /** Path to the persisted theme preference file in Electron userData. */
 export function themePath(): string {
-  return join(app.getPath('userData'), 'theme.json');
+  return join(userDataPath(), 'theme.json');
 }
