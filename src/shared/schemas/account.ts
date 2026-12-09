@@ -3,23 +3,23 @@ import { balanceCentsSchema, idSchema, nonEmptyText } from './common';
 
 export const accountTypeSchema = z.enum(
   ['checking', 'savings', 'wallet', 'investment', 'other'],
-  { error: 'Tipo de conta inválido' },
+  { error: 'validation.invalidField' },
 );
 export type AccountType = z.infer<typeof accountTypeSchema>;
 
 const colorSchema = z
   .string()
-  .regex(/^#[0-9a-fA-F]{6}$/, 'Cor inválida; use o formato #RRGGBB');
+  .regex(/^#[0-9a-fA-F]{6}$/, 'validation.invalidColor');
 
 const accountFields = {
-  name: nonEmptyText(80).describe('nome da conta'),
+  name: nonEmptyText(80).describe('account name'),
   type: accountTypeSchema.describe(
-    'tipo: checking (corrente), savings (poupança), wallet (carteira), investment (investimento) ou other',
+    'type: checking, savings, wallet, investment or other',
   ),
   initialBalanceCents: balanceCentsSchema.describe(
-    'saldo inicial em centavos; pode ser negativo (cheque especial)',
+    'initial balance in cents; may be negative (overdraft)',
   ),
-  color: colorSchema.optional().describe('cor opcional em hex #RRGGBB'),
+  color: colorSchema.optional().describe('optional color as hex #RRGGBB'),
 };
 
 export const accountCreateSchema = z.object(accountFields);

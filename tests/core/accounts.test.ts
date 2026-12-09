@@ -126,7 +126,7 @@ describe('accounts', () => {
     expect(() => deleteAccount(db, { id: a.id })).toThrow(
       expect.objectContaining({
         code: 'CONFLICT',
-        message: 'Esta conta tem lançamentos. Arquive-a em vez de excluir.',
+        key: 'errors.accountHasTransactions',
       }),
     );
   });
@@ -140,7 +140,7 @@ describe('accounts', () => {
   test('update/archive/delete/get de id inexistente → NOT_FOUND', () => {
     const nf = expect.objectContaining({
       code: 'NOT_FOUND',
-      message: 'Conta não encontrada',
+      key: 'errors.accountNotFound',
     });
     expect(() => updateAccount(db, { id: 99, name: 'x' })).toThrow(nf);
     expect(() => setAccountArchived(db, { id: 99, archived: true })).toThrow(
@@ -163,7 +163,7 @@ describe('categories', () => {
     expect(() => getCategoryOrThrow(db, 9999)).toThrow(
       expect.objectContaining({
         code: 'NOT_FOUND',
-        message: 'Categoria não encontrada',
+        key: 'errors.categoryNotFound',
       }),
     );
   });

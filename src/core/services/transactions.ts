@@ -29,7 +29,7 @@ function getTransactionOrThrow(db: Db, id: number): Transaction {
     .from(transactions)
     .where(eq(transactions.id, id))
     .get();
-  if (!row) throw new AppError('NOT_FOUND', 'Lançamento não encontrado');
+  if (!row) throw new AppError('NOT_FOUND', 'errors.transactionNotFound');
   return row;
 }
 
@@ -41,10 +41,7 @@ function assertCategoryMatches(
   if (categoryId === null) return;
   const category = getCategoryOrThrow(db, categoryId);
   if (category.kind !== kind) {
-    throw new AppError(
-      'VALIDATION',
-      'A categoria não corresponde ao tipo do lançamento',
-    );
+    throw new AppError('VALIDATION', 'errors.categoryKindMismatch');
   }
 }
 
@@ -83,7 +80,7 @@ export function createTransaction(
 ): Transaction {
   const account = getAccountOrThrow(db, input.accountId);
   if (account.archived) {
-    throw new AppError('VALIDATION', 'Esta conta está arquivada');
+    throw new AppError('VALIDATION', 'errors.accountArchived');
   }
   assertCategoryMatches(db, input.categoryId ?? null, input.kind);
   return db
@@ -112,7 +109,7 @@ export function updateTransaction(
   if (accountId !== null) {
     const account = getAccountOrThrow(db, accountId);
     if (account.archived && accountId !== existing.accountId) {
-      throw new AppError('VALIDATION', 'Esta conta está arquivada');
+      throw new AppError('VALIDATION', 'errors.accountArchived');
     }
   }
   const kind = fields.kind ?? existing.kind;

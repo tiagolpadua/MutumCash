@@ -35,92 +35,92 @@ const idInput = z.object({ id: idSchema });
 export const api = {
   'accounts.list': defineOp<AccountWithBalance[]>()({
     description:
-      'Lista as contas com o saldo atual de cada uma (saldo inicial + receitas pagas - despesas pagas). Contas arquivadas só aparecem com includeArchived. Valores em centavos.',
+      'Lists accounts with the current balance of each (initial balance + paid income - paid expenses). Archived accounts only appear with includeArchived. Amounts in cents.',
     input: z.object({
       includeArchived: z
         .boolean()
         .optional()
-        .describe('true para incluir contas arquivadas; padrão false'),
+        .describe('true to include archived accounts; default false'),
     }),
     destructive: false,
   }),
   'accounts.create': defineOp<Account>()({
     description:
-      'Cria uma conta (corrente, poupança, carteira, investimento ou outra) com saldo inicial em centavos, que pode ser negativo. Devolve a conta criada.',
+      'Creates an account (checking, savings, wallet, investment or other) with an initial balance in cents, which may be negative. Returns the created account.',
     input: accountCreateSchema,
     destructive: false,
   }),
   'accounts.update': defineOp<Account>()({
     description:
-      'Altera nome, tipo, saldo inicial ou cor de uma conta existente. Envie só os campos que mudam. Devolve a conta atualizada.',
+      'Changes the name, type, initial balance or color of an existing account. Send only the fields that change. Returns the updated account.',
     input: accountUpdateSchema,
     destructive: false,
   }),
   'accounts.archive': defineOp<Account>()({
     description:
-      'Arquiva ou desarquiva uma conta. Conta arquivada não recebe novos lançamentos e fica fora dos saldos totais, mas seus lançamentos continuam existindo.',
+      'Archives or unarchives an account. An archived account accepts no new transactions and is left out of total balances, but its transactions still exist.',
     input: z.object({
       id: idSchema,
-      archived: z
-        .boolean()
-        .describe('true para arquivar; false para desarquivar'),
+      archived: z.boolean().describe('true to archive; false to unarchive'),
     }),
     destructive: false,
   }),
   'accounts.delete': defineOp<null>()({
     description:
-      'Exclui uma conta definitivamente. Só é permitido se a conta não tiver lançamentos; caso contrário, use accounts.archive. Ação irreversível.',
+      'Permanently deletes an account. Only allowed when the account has no transactions; otherwise use accounts.archive. Irreversible.',
     input: idInput,
     destructive: true,
   }),
   'categories.list': defineOp<Category[]>()({
     description:
-      'Lista as categorias disponíveis para lançamentos, opcionalmente filtradas por tipo (receita ou despesa).',
+      'Lists the categories available for transactions, optionally filtered by kind (income or expense).',
     input: z.object({
       kind: transactionKindSchema
         .optional()
-        .describe('filtra por income (receita) ou expense (despesa)'),
+        .describe('filters by income or expense'),
     }),
     destructive: false,
   }),
   'transactions.list': defineOp<TransactionRow[]>()({
     description:
-      'Lista os lançamentos de um mês, do mais recente para o mais antigo, com nome da conta e da categoria. Pode filtrar por conta. Valores em centavos.',
+      'Lists the transactions of a month, newest first, with the account and category names. Can filter by account. Amounts in cents.',
     input: z.object({
-      month: monthSchema.describe('mês no formato AAAA-MM'),
-      accountId: idSchema.optional().describe('filtra por uma conta'),
+      month: monthSchema.describe('month in the format YYYY-MM'),
+      accountId: idSchema.optional().describe('filters by one account'),
     }),
     destructive: false,
   }),
   'transactions.create': defineOp<Transaction>()({
     description:
-      'Cria um lançamento de receita ou despesa numa conta. Valores em centavos, sempre positivos. Devolve o lançamento criado.',
+      'Creates an income or expense transaction in an account. Amounts in cents, always positive. Returns the created transaction.',
     input: transactionCreateSchema,
     destructive: false,
   }),
   'transactions.update': defineOp<Transaction>()({
     description:
-      'Altera campos de um lançamento existente. Envie só o que muda; categoryId e notes aceitam null para limpar. Devolve o lançamento atualizado.',
+      'Changes fields of an existing transaction. Send only what changes; categoryId and notes accept null to clear them. Returns the updated transaction.',
     input: transactionUpdateSchema,
     destructive: false,
   }),
   'transactions.togglePaid': defineOp<Transaction>()({
     description:
-      'Alterna o lançamento entre pago e pendente. Devolve o lançamento atualizado.',
+      'Toggles a transaction between paid and pending. Returns the updated transaction.',
     input: idInput,
     destructive: false,
   }),
   'transactions.delete': defineOp<null>()({
-    description: 'Exclui um lançamento definitivamente. Ação irreversível.',
+    description: 'Permanently deletes a transaction. Irreversible.',
     input: idInput,
     destructive: true,
   }),
   'summary.month': defineOp<MonthSummary>()({
     description:
-      'Resumo de um mês: receitas, despesas e resultado (receitas - despesas) do mês, mais saldo total atual e saldo previsto ao fim do mês. Pode filtrar por conta. Valores em centavos.',
+      'Summary of a month: income, expenses and result (income - expenses) for the month, plus the current total balance and the projected balance at the end of the month. Can filter by account. Amounts in cents.',
     input: z.object({
-      month: monthSchema.describe('mês no formato AAAA-MM'),
-      accountId: idSchema.optional().describe('restringe o resumo a uma conta'),
+      month: monthSchema.describe('month in the format YYYY-MM'),
+      accountId: idSchema
+        .optional()
+        .describe('restricts the summary to one account'),
     }),
     destructive: false,
   }),

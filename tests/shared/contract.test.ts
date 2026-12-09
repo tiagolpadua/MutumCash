@@ -22,6 +22,18 @@ describe('contrato de operações', () => {
       expect(op.description.trim().length).toBeGreaterThan(20);
   });
 
+  test('descrições e .describe() em inglês (sem acentos do português)', () => {
+    const texts: string[] = [];
+    for (const op of Object.values(api)) {
+      texts.push(op.description);
+      const json = JSON.stringify(z.toJSONSchema(op.input));
+      for (const m of json.matchAll(/"description":"((?:[^"\\]|\\.)*)"/gu))
+        texts.push(m[1]!);
+    }
+    expect(texts.length).toBeGreaterThan(12);
+    for (const t of texts) expect(t).not.toMatch(/[áéíóúãõçâêô]/iu);
+  });
+
   test('toda entrada converte para JSON Schema', () => {
     for (const op of Object.values(api))
       expect(() => z.toJSONSchema(op.input)).not.toThrow();

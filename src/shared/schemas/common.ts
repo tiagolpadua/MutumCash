@@ -3,33 +3,33 @@ import { isValidISODate, isValidMonth } from '../dates';
 import { MAX_CENTS } from '../money';
 
 export const idSchema = z
-  .number({ error: 'Identificador inválido' })
-  .int('Identificador inválido')
-  .positive('Identificador inválido');
+  .number({ error: 'validation.invalidId' })
+  .int('validation.invalidId')
+  .positive('validation.invalidId');
 
 export const isoDateSchema = z
-  .string({ error: 'Data inválida' })
-  .refine(isValidISODate, 'Data inválida; use o formato AAAA-MM-DD');
+  .string({ error: 'validation.invalidDate' })
+  .refine(isValidISODate, 'validation.invalidDate');
 
 export const monthSchema = z
-  .string({ error: 'Mês inválido' })
-  .refine(isValidMonth, 'Mês inválido; use o formato AAAA-MM');
+  .string({ error: 'validation.invalidMonth' })
+  .refine(isValidMonth, 'validation.invalidMonth');
 
 export const nonEmptyText = (max: number) =>
   z
-    .string({ error: 'Texto obrigatório' })
+    .string({ error: 'validation.required' })
     .trim()
-    .min(1, 'Este campo não pode ficar vazio')
-    .max(max, `Use no máximo ${max} caracteres`);
+    .min(1, 'validation.required')
+    .max(max, 'validation.tooLong');
 
 export const amountCentsSchema = z
-  .number({ error: 'Valor inválido' })
-  .int('O valor deve ser um número inteiro de centavos')
-  .min(1, 'O valor deve ser maior que zero')
-  .max(MAX_CENTS, 'O valor excede o limite permitido');
+  .number({ error: 'validation.invalidAmount' })
+  .int('validation.invalidAmount')
+  .min(1, 'validation.invalidAmount')
+  .max(MAX_CENTS, 'validation.amountRange');
 
 export const balanceCentsSchema = z
-  .number({ error: 'Valor inválido' })
-  .int('O valor deve ser um número inteiro de centavos')
-  .min(-MAX_CENTS, 'O valor excede o limite permitido')
-  .max(MAX_CENTS, 'O valor excede o limite permitido');
+  .number({ error: 'validation.invalidAmount' })
+  .int('validation.invalidAmount')
+  .min(-MAX_CENTS, 'validation.amountRange')
+  .max(MAX_CENTS, 'validation.amountRange');

@@ -15,7 +15,11 @@ export async function call<K extends OpName>(
 ): Promise<OpOutput<K>> {
   const result = await window.api.invoke(name, input);
   if (!result.ok) {
-    throw new AppError(result.error.code, result.error.message);
+    throw new AppError(
+      result.error.code,
+      result.error.key,
+      result.error.params,
+    );
   }
   return result.data;
 }

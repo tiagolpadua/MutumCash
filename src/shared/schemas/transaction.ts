@@ -7,27 +7,27 @@ import {
 } from './common';
 
 export const transactionKindSchema = z.enum(['income', 'expense'], {
-  error: 'Tipo de lançamento inválido',
+  error: 'validation.invalidField',
 });
 export type TransactionKind = z.infer<typeof transactionKindSchema>;
 
 export const transactionCreateSchema = z.object({
   kind: transactionKindSchema.describe(
-    'income (receita, soma) ou expense (despesa, subtrai)',
+    'income (adds to the balance) or expense (subtracts from it)',
   ),
-  description: nonEmptyText(200).describe('descrição do lançamento'),
+  description: nonEmptyText(200).describe('transaction description'),
   amountCents: amountCentsSchema.describe(
-    'valor em centavos, sempre positivo; o tipo define se soma ou subtrai',
+    'amount in cents, always positive; the kind decides whether it adds or subtracts',
   ),
-  date: isoDateSchema.describe('data do lançamento, formato AAAA-MM-DD'),
+  date: isoDateSchema.describe('transaction date, format YYYY-MM-DD'),
   paid: z
-    .boolean({ error: 'Informe se o lançamento está pago' })
-    .describe('true se já foi pago/recebido; false se está pendente'),
-  accountId: idSchema.describe('id da conta (não pode estar arquivada)'),
+    .boolean({ error: 'validation.invalidField' })
+    .describe('true if already paid/received; false if pending'),
+  accountId: idSchema.describe('account id (the account must not be archived)'),
   categoryId: idSchema
     .optional()
-    .describe('id da categoria; deve ter o mesmo tipo do lançamento'),
-  notes: nonEmptyText(1000).optional().describe('observações livres'),
+    .describe('category id; must have the same kind as the transaction'),
+  notes: nonEmptyText(1000).optional().describe('free-form notes'),
 });
 
 export const transactionUpdateSchema = z.object({
@@ -36,11 +36,11 @@ export const transactionUpdateSchema = z.object({
   categoryId: idSchema
     .nullable()
     .optional()
-    .describe('id da categoria; null remove a categoria'),
+    .describe('category id; null removes the category'),
   notes: nonEmptyText(1000)
     .nullable()
     .optional()
-    .describe('observações; null apaga as observações'),
+    .describe('notes; null clears the notes'),
 });
 
 export interface Transaction {

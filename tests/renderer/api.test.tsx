@@ -53,10 +53,18 @@ describe('call', () => {
   test('lança AppError com o código do erro', async () => {
     invoke.mockResolvedValue({
       ok: false,
-      error: { code: 'NOT_FOUND', message: 'Conta não encontrada' },
+      error: {
+        code: 'NOT_FOUND',
+        key: 'errors.accountNotFound',
+        params: {},
+        message: 'Account not found',
+      },
     });
     await expect(call('accounts.delete', { id: 1 })).rejects.toEqual(
-      expect.objectContaining({ code: 'NOT_FOUND' }),
+      expect.objectContaining({
+        code: 'NOT_FOUND',
+        key: 'errors.accountNotFound',
+      }),
     );
     await expect(call('accounts.delete', { id: 1 })).rejects.toBeInstanceOf(
       AppError,
@@ -126,7 +134,12 @@ describe('useApiMutation', () => {
   test('erro mostra toast com a mensagem', async () => {
     invoke.mockResolvedValue({
       ok: false,
-      error: { code: 'VALIDATION', message: 'Valor inválido' },
+      error: {
+        code: 'VALIDATION',
+        key: 'validation.invalidAmount',
+        params: {},
+        message: 'Invalid amount',
+      },
     });
     const { wrapper } = setup();
     const onError = vi.fn<() => void>();
@@ -137,7 +150,7 @@ describe('useApiMutation', () => {
     await act(async () => {
       await result.current.mutateAsync({ id: 1 }).catch(() => undefined);
     });
-    expect(toast.error).toHaveBeenCalledWith('Valor inválido');
+    expect(toast.error).toHaveBeenCalledWith('Invalid amount');
     expect(onError).toHaveBeenCalled();
   });
 });

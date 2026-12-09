@@ -73,7 +73,7 @@ describe('monthSummary', () => {
   test('conta inexistente → NOT_FOUND', () =>
     expect(() =>
       monthSummary(db, { month: '2026-12', accountId: 999 }),
-    ).toThrow('Conta não encontrada'));
+    ).toThrow(expect.objectContaining({ key: 'errors.accountNotFound' })));
   test('mês vazio zera tudo', () => {
     const r = monthSummary(db, { month: '2026-10' });
     expect(r).toMatchObject({

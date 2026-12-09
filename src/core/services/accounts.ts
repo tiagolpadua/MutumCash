@@ -27,7 +27,7 @@ export function getAccountOrThrow(db: Db, id: number): Account {
     .from(accounts)
     .where(eq(accounts.id, id))
     .get();
-  if (!row) throw new AppError('NOT_FOUND', 'Conta não encontrada');
+  if (!row) throw new AppError('NOT_FOUND', 'errors.accountNotFound');
   return row;
 }
 
@@ -112,10 +112,7 @@ export function deleteAccount(db: Db, input: { id: number }): null {
     .limit(1)
     .get();
   if (used) {
-    throw new AppError(
-      'CONFLICT',
-      'Esta conta tem lançamentos. Arquive-a em vez de excluir.',
-    );
+    throw new AppError('CONFLICT', 'errors.accountHasTransactions');
   }
   db.delete(accounts).where(eq(accounts.id, input.id)).run();
   return null;

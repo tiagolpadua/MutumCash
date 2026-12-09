@@ -1,7 +1,26 @@
 import { api, type OpInput, type OpName, type OpOutput } from '@shared/api';
-import { AppError, type Result } from '@shared/errors';
+import {
+  AppError,
+  type ErrorCode,
+  type ErrorParams,
+  type Result,
+} from '@shared/errors';
+import { createI18n } from '@shared/i18n';
 import type { Db } from './db/client';
 import { handlers } from './handlers';
+
+const en = createI18n('en');
+
+function failure(
+  code: ErrorCode,
+  key: string,
+  params: ErrorParams = {},
+): Result<never> {
+  return {
+    ok: false,
+    error: { code, key, params, message: en.t(key as never, params) as string },
+  };
+}
 
 export function invoke(
   db: Db,
@@ -9,24 +28,21 @@ export function invoke(
   rawInput: unknown,
 ): Result<unknown> {
   if (!Object.hasOwn(api, name)) {
-    return {
-      ok: false,
-      error: { code: 'VALIDATION', message: `Operação desconhecida: ${name}` },
-    };
+    return failure('VALIDATION', 'errors.unknownOperation', { name });
   }
   const op = name as OpName;
   const parsed = api[op].input.safeParse(rawInput);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    const path = issue?.path.join('.') ?? '';
-    const message = issue?.message ?? 'Entrada inválida';
-    return {
-      ok: false,
-      error: {
-        code: 'VALIDATION',
-        message: path ? `${path}: ${message}` : message,
-      },
-    };
+    const field = issue?.path.join('.') ?? '';
+    if (!issue || !field)
+      return failure('VALIDATION', 'validation.invalidInput');
+    const params: ErrorParams = { field };
+    if (issue.code === 'too_big') params.max = Number(issue.maximum);
+    const key = en.exists(issue.message)
+      ? issue.message
+      : 'validation.invalidField';
+    return failure('VALIDATION', key, params);
   }
   try {
     // Único cast: o nome é escolhido em tempo de execução, então o TS não
@@ -35,13 +51,10 @@ export function invoke(
     return { ok: true, data: handler(db, parsed.data) };
   } catch (err) {
     if (err instanceof AppError) {
-      return { ok: false, error: { code: err.code, message: err.message } };
+      return failure(err.code, err.key, err.params);
     }
     console.error(err);
-    return {
-      ok: false,
-      error: { code: 'INTERNAL', message: 'Erro inesperado' },
-    };
+    return failure('INTERNAL', 'errors.unexpected');
   }
 }
 

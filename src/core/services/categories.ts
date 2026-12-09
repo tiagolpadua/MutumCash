@@ -29,6 +29,6 @@ export function getCategoryOrThrow(db: Db, id: number): Category {
     .from(categories)
     .where(eq(categories.id, id))
     .get();
-  if (!row) throw new AppError('NOT_FOUND', 'Categoria não encontrada');
+  if (!row) throw new AppError('NOT_FOUND', 'errors.categoryNotFound');
   return row;
 }
