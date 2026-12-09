@@ -1,7 +1,6 @@
 import { enUS, es, ptBR } from 'date-fns/locale';
 import { describe, expect, it } from 'vitest';
 import {
-  accountTypeLabel,
   dateFnsLocale,
   formatDate,
   formatMonthLabel,
@@ -32,10 +31,5 @@ describe('format', () => {
     expect(weekStartsOn('US')).toBe(0);
     expect(weekStartsOn('DE')).toBe(1);
     expect(weekStartsOn('not a region')).toBe(1);
-  });
-
-  it('accountTypeLabel traduz e devolve o próprio tipo se desconhecido', () => {
-    expect(accountTypeLabel('checking')).toBe('Conta corrente');
-    expect(accountTypeLabel('xyz')).toBe('xyz');
   });
 });

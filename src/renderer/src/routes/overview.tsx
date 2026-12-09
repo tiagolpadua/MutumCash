@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { AccountForm } from '@renderer/components/AccountForm';
 import { Amount } from '@renderer/components/Amount';
@@ -32,6 +33,7 @@ const GREEN = 'text-green-600 dark:text-green-400';
 const RED = 'text-red-600 dark:text-red-400';
 
 export function OverviewRoute(): React.JSX.Element {
+  const { t } = useTranslation();
   const { formatMoney, formatDate } = useFormatting();
   const month = useUiStore((s) => s.month);
   const [creating, setCreating] = useState(false);
@@ -53,15 +55,13 @@ export function OverviewRoute(): React.JSX.Element {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Visão geral</h1>
+      <h1 className="text-2xl font-semibold">{t('overview.title')}</h1>
 
       {noAccounts ? (
         <div className="flex flex-col items-center gap-4 rounded-lg border border-dashed py-16">
-          <p className="text-muted-foreground">
-            Nenhuma conta ainda — crie a primeira
-          </p>
+          <p className="text-muted-foreground">{t('overview.noAccounts')}</p>
           <Button onClick={() => setCreating(true)}>
-            <Plus /> Nova conta
+            <Plus /> {t('accounts.new')}
           </Button>
         </div>
       ) : (
@@ -69,7 +69,7 @@ export function OverviewRoute(): React.JSX.Element {
           <div className="grid gap-4 sm:grid-cols-3">
             {summaryError ? (
               <p className="text-sm text-muted-foreground sm:col-span-3">
-                Não foi possível carregar os dados.
+                {t('overview.loadError')}
               </p>
             ) : summaryLoading || !summary ? (
               <>
@@ -80,17 +80,17 @@ export function OverviewRoute(): React.JSX.Element {
             ) : (
               <>
                 <SummaryCard
-                  title="Receitas"
+                  title={t('overview.income')}
                   minor={summary.incomeMinor}
                   className={GREEN}
                 />
                 <SummaryCard
-                  title="Despesas"
+                  title={t('overview.expense')}
                   minor={summary.expenseMinor}
                   className={RED}
                 />
                 <SummaryCard
-                  title="Resultado"
+                  title={t('overview.result')}
                   minor={summary.resultMinor}
                   className={summary.resultMinor < 0 ? RED : GREEN}
                 />
@@ -102,7 +102,7 @@ export function OverviewRoute(): React.JSX.Element {
             <Skeleton className="h-5 w-96 max-w-full" />
           ) : (
             <p className="text-sm text-muted-foreground">
-              Saldo atual{' '}
+              {t('overview.currentBalance')}{' '}
               <span
                 className={cn(
                   'tabular-nums',
@@ -111,7 +111,7 @@ export function OverviewRoute(): React.JSX.Element {
               >
                 {formatMoney(summary.totalBalanceMinor)}
               </span>{' '}
-              · Previsto ao fim do mês{' '}
+              · {t('overview.projectedBalance')}{' '}
               <span
                 className={cn(
                   'tabular-nums',
@@ -126,12 +126,12 @@ export function OverviewRoute(): React.JSX.Element {
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader className="flex-row items-center justify-between">
-                <CardTitle>Contas</CardTitle>
+                <CardTitle>{t('overview.accounts')}</CardTitle>
                 <Link
                   to="/accounts"
                   className="text-sm text-muted-foreground hover:underline"
                 >
-                  Gerenciar
+                  {t('overview.manage')}
                 </Link>
               </CardHeader>
               <CardContent>
@@ -162,38 +162,38 @@ export function OverviewRoute(): React.JSX.Element {
 
             <Card>
               <CardHeader className="flex-row items-center justify-between">
-                <CardTitle>Últimos lançamentos</CardTitle>
+                <CardTitle>{t('overview.recent')}</CardTitle>
                 <Link
                   to="/transactions"
                   className="text-sm text-muted-foreground hover:underline"
                 >
-                  Ver todos
+                  {t('overview.viewAll')}
                 </Link>
               </CardHeader>
               <CardContent>
                 {txError ? (
                   <p className="text-sm text-muted-foreground">
-                    Não foi possível carregar os dados.
+                    {t('overview.loadError')}
                   </p>
                 ) : txLoading ? (
                   <Skeleton className="h-24 w-full" />
                 ) : recent.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    Nenhum lançamento neste mês
+                    {t('overview.noTransactions')}
                   </p>
                 ) : (
                   <ul>
-                    {recent.map((t, i) => (
-                      <li key={t.id}>
+                    {recent.map((tx, i) => (
+                      <li key={tx.id}>
                         {i > 0 && <Separator className="my-2" />}
                         <div className="flex items-center justify-between gap-4">
                           <div className="min-w-0">
-                            <p className="truncate">{t.description}</p>
+                            <p className="truncate">{tx.description}</p>
                             <p className="text-xs text-muted-foreground">
-                              {formatDate(t.date)}
+                              {formatDate(tx.date)}
                             </p>
                           </div>
-                          <Amount kind={t.kind} minor={t.amountMinor} />
+                          <Amount kind={tx.kind} minor={tx.amountMinor} />
                         </div>
                       </li>
                     ))}
@@ -208,9 +208,9 @@ export function OverviewRoute(): React.JSX.Element {
       <Dialog open={creating} onOpenChange={setCreating}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Nova conta</DialogTitle>
+            <DialogTitle>{t('accounts.new')}</DialogTitle>
             <DialogDescription>
-              Informe o nome, o tipo e o saldo inicial da conta.
+              {t('accounts.formDescription')}
             </DialogDescription>
           </DialogHeader>
           {creating && <AccountForm onDone={() => setCreating(false)} />}

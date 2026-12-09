@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { digitsToMinor } from '@shared/money';
 import { useFormatting } from '@renderer/lib/settings';
 import { Button } from '@renderer/components/ui/button';
@@ -26,6 +27,7 @@ export function MoneyInput({
   id,
   className,
 }: MoneyInputProps): React.JSX.Element {
+  const { t } = useTranslation();
   const { formatMoney } = useFormatting();
   const [armed, setArmed] = useState(value < 0);
   // Sincroniza quando o valor muda por fora para um número não nulo.
@@ -72,7 +74,9 @@ export function MoneyInput({
           type="button"
           variant="outline"
           size="icon"
-          aria-label={negative ? 'Tornar positivo' : 'Tornar negativo'}
+          aria-label={
+            negative ? t('common.makePositive') : t('common.makeNegative')
+          }
           aria-pressed={negative}
           onClick={() => {
             setArmed(!negative);

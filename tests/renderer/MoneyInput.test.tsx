@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { MoneyInput } from '@renderer/components/MoneyInput';
+import { setLanguage } from '@renderer/lib/i18n';
 import { BRL, withSettings } from './wrap';
 
 let last = 0;
@@ -28,6 +29,9 @@ function Harness({
 }
 
 describe('MoneyInput', () => {
+  beforeEach(() => setLanguage('pt-BR'));
+  afterEach(() => setLanguage('en'));
+
   test('digitar preenche da direita para a esquerda', async () => {
     const user = userEvent.setup();
     render(<Harness />, { wrapper: withSettings() });

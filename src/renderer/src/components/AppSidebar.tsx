@@ -19,11 +19,10 @@ import {
 
 export function AppSidebar(): React.JSX.Element {
   const { t } = useTranslation();
-  // Other labels are translated in Task 7.
   const items = [
-    { to: '/', label: 'Visão geral', icon: LayoutDashboard },
-    { to: '/accounts', label: 'Contas', icon: Wallet },
-    { to: '/transactions', label: 'Lançamentos', icon: ArrowLeftRight },
+    { to: '/', label: t('nav.overview'), icon: LayoutDashboard },
+    { to: '/accounts', label: t('nav.accounts'), icon: Wallet },
+    { to: '/transactions', label: t('nav.transactions'), icon: ArrowLeftRight },
     { to: '/settings', label: t('settings.title'), icon: Settings },
   ];
   return (

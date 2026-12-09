@@ -1,7 +1,11 @@
 import { useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { matchLanguage } from '@shared/i18n';
-import { defaultCurrencyForRegion, regionFromLocale } from '@shared/regions';
+import {
+  defaultCurrencyForRegion,
+  isRegion,
+  regionFromLocale,
+} from '@shared/regions';
 import {
   SettingsFields,
   type SettingsValue,
@@ -14,7 +18,8 @@ function osDefaults(): SettingsValue {
   const preferred = navigator.languages.length
     ? navigator.languages
     : [navigator.language];
-  const region = regionFromLocale(navigator.language) ?? 'US';
+  const code = regionFromLocale(navigator.language);
+  const region = code && isRegion(code) ? code : 'US';
   return {
     language: matchLanguage(preferred),
     region,

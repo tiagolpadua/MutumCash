@@ -1,6 +1,7 @@
 import { tableFeatures, useTable, type ColumnDef } from '@tanstack/react-table';
 import { MoreHorizontal, Plus } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import type {
   TransactionKind,
@@ -60,6 +61,7 @@ const features = tableFeatures({});
 const NO_ROWS: TransactionRow[] = [];
 
 export function TransactionsRoute(): React.JSX.Element {
+  const { t } = useTranslation();
   const { formatMoney, formatDate } = useFormatting();
   const month = useUiStore((s) => s.month);
   const accountFilter = useUiStore((s) => s.accountFilter);
@@ -77,7 +79,7 @@ export function TransactionsRoute(): React.JSX.Element {
 
   const togglePaid = useApiMutation('transactions.togglePaid');
   const remove = useApiMutation('transactions.delete', {
-    onSuccess: () => void toast.success('Lançamento excluído'),
+    onSuccess: () => void toast.success(t('transactions.deleted')),
   });
 
   const activeAccounts = accounts.filter((a) => !a.archived);
@@ -92,49 +94,53 @@ export function TransactionsRoute(): React.JSX.Element {
       setAccountFilter(null);
     }
   }, [accountsLoaded, accountFilter, activeAccounts, setAccountFilter]);
-  const hint = noAccount ? 'Crie uma conta primeiro' : undefined;
+  const hint = noAccount ? t('transactions.createAccountFirst') : undefined;
 
   const toggle = togglePaid.mutate;
   const columns = useMemo<ColumnDef<typeof features, TransactionRow>[]>(
     () => [
       {
         accessorKey: 'date',
-        header: 'Data',
+        header: t('transactions.colDate'),
         cell: ({ row }) => formatDate(row.original.date),
       },
-      { accessorKey: 'description', header: 'Descrição' },
+      { accessorKey: 'description', header: t('transactions.colDescription') },
       {
         id: 'category',
-        header: 'Categoria',
+        header: t('transactions.colCategory'),
         cell: ({ row }) => row.original.categoryName ?? '—',
       },
       {
         id: 'account',
-        header: 'Conta',
+        header: t('transactions.colAccount'),
         cell: ({ row }) => row.original.accountName ?? '—',
       },
       {
         id: 'amount',
-        header: () => <div className="text-right">Valor</div>,
+        header: () => (
+          <div className="text-right">{t('transactions.colAmount')}</div>
+        ),
         cell: ({ row }) => {
-          const t = row.original;
+          const tx = row.original;
           return (
             <div className="text-right">
-              <Amount kind={t.kind} minor={t.amountMinor} />
+              <Amount kind={tx.kind} minor={tx.amountMinor} />
             </div>
           );
         },
       },
       {
         id: 'paid',
-        header: 'Pago',
+        header: t('transactions.colPaid'),
         cell: ({ row }) => (
           // Só impede que o clique (inclusive vindo do portal do menu) abra a
           // edição da linha; a interação real fica no controle interno.
           // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
           <div onClick={(e) => e.stopPropagation()}>
             <Checkbox
-              aria-label={`Pago: ${row.original.description}`}
+              aria-label={t('transactions.paidFor', {
+                description: row.original.description,
+              })}
               checked={row.original.paid}
               onCheckedChange={() => toggle({ id: row.original.id })}
             />
@@ -154,7 +160,9 @@ export function TransactionsRoute(): React.JSX.Element {
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={`Ações de ${row.original.description}`}
+                  aria-label={t('transactions.actionsFor', {
+                    description: row.original.description,
+                  })}
                 >
                   <MoreHorizontal />
                 </Button>
@@ -164,7 +172,7 @@ export function TransactionsRoute(): React.JSX.Element {
                   variant="destructive"
                   onSelect={() => setToDelete(row.original)}
                 >
-                  Excluir
+                  {t('common.delete')}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -172,7 +180,7 @@ export function TransactionsRoute(): React.JSX.Element {
         ),
       },
     ],
-    [toggle, formatDate],
+    [toggle, formatDate, t],
   );
 
   const table = useTable({
@@ -187,7 +195,7 @@ export function TransactionsRoute(): React.JSX.Element {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Lançamentos</h1>
+        <h1 className="text-2xl font-semibold">{t('transactions.title')}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <Select
             value={accountFilter === null ? ALL : String(accountFilter)}
@@ -195,11 +203,16 @@ export function TransactionsRoute(): React.JSX.Element {
               setAccountFilter(v === ALL ? null : Number(v))
             }
           >
-            <SelectTrigger className="w-48" aria-label="Filtrar por conta">
+            <SelectTrigger
+              className="w-48"
+              aria-label={t('transactions.filterByAccount')}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>Todas</SelectItem>
+              <SelectItem value={ALL}>
+                {t('transactions.allAccounts')}
+              </SelectItem>
               {activeAccounts.map((a) => (
                 <SelectItem key={a.id} value={String(a.id)}>
                   {a.name}
@@ -212,7 +225,7 @@ export function TransactionsRoute(): React.JSX.Element {
               disabled={noAccount}
               onClick={() => setSheet({ mode: 'create', kind: 'income' })}
             >
-              <Plus /> Nova receita
+              <Plus /> {t('transactions.newIncome')}
             </Button>
           </span>
           <span title={hint}>
@@ -221,7 +234,7 @@ export function TransactionsRoute(): React.JSX.Element {
               disabled={noAccount}
               onClick={() => setSheet({ mode: 'create', kind: 'expense' })}
             >
-              <Plus /> Nova despesa
+              <Plus /> {t('transactions.newExpense')}
             </Button>
           </span>
         </div>
@@ -229,13 +242,13 @@ export function TransactionsRoute(): React.JSX.Element {
 
       {isError ? (
         <div className="rounded-lg border border-dashed py-16 text-center text-muted-foreground">
-          Não foi possível carregar os dados.
+          {t('transactions.loadError')}
         </div>
       ) : isLoading ? (
         <Skeleton className="h-40 w-full" />
       ) : !transactions || transactions.length === 0 ? (
         <div className="rounded-lg border border-dashed py-16 text-center text-muted-foreground">
-          Nenhum lançamento neste mês
+          {t('transactions.empty')}
         </div>
       ) : (
         <Table>
@@ -272,19 +285,25 @@ export function TransactionsRoute(): React.JSX.Element {
 
       <div className="flex flex-wrap justify-end gap-6 border-t pt-4 text-sm">
         <div>
-          <span className="text-muted-foreground">Receitas </span>
+          <span className="text-muted-foreground">
+            {t('transactions.income')}{' '}
+          </span>
           <span className="tabular-nums text-green-600 dark:text-green-400">
             {formatMoney(summary?.incomeMinor ?? 0)}
           </span>
         </div>
         <div>
-          <span className="text-muted-foreground">Despesas </span>
+          <span className="text-muted-foreground">
+            {t('transactions.expense')}{' '}
+          </span>
           <span className="tabular-nums text-red-600 dark:text-red-400">
             {formatMoney(summary?.expenseMinor ?? 0)}
           </span>
         </div>
         <div>
-          <span className="text-muted-foreground">Resultado </span>
+          <span className="text-muted-foreground">
+            {t('transactions.result')}{' '}
+          </span>
           <span
             className={cn(
               'font-medium tabular-nums',
@@ -304,12 +323,14 @@ export function TransactionsRoute(): React.JSX.Element {
           <SheetHeader>
             <SheetTitle>
               {sheet.mode === 'edit'
-                ? 'Editar lançamento'
+                ? t('transactions.editTitle')
                 : sheet.mode === 'create' && sheet.kind === 'income'
-                  ? 'Nova receita'
-                  : 'Nova despesa'}
+                  ? t('transactions.newIncome')
+                  : t('transactions.newExpense')}
             </SheetTitle>
-            <SheetDescription>Informe os dados do lançamento.</SheetDescription>
+            <SheetDescription>
+              {t('transactions.formDescription')}
+            </SheetDescription>
           </SheetHeader>
           {sheet.mode === 'create' && (
             <TransactionForm kind={sheet.kind} onDone={closeSheet} />
@@ -327,9 +348,11 @@ export function TransactionsRoute(): React.JSX.Element {
 
       <ConfirmDialog
         open={toDelete !== null}
-        title="Excluir lançamento"
-        description={`Excluir "${toDelete?.description ?? ''}" definitivamente? Esta ação não pode ser desfeita.`}
-        confirmLabel="Excluir"
+        title={t('transactions.deleteTitle')}
+        description={t('transactions.deleteBody', {
+          description: toDelete?.description ?? '',
+        })}
+        confirmLabel={t('common.delete')}
         onOpenChange={(open) => !open && setToDelete(null)}
         onConfirm={() => {
           if (toDelete) remove.mutate({ id: toDelete.id });

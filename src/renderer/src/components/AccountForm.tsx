@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import type { z } from 'zod';
 import {
@@ -18,8 +19,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@renderer/components/ui/select';
+import { translateKey } from '@renderer/lib/i18n';
 import { useApiMutation } from '@renderer/lib/api';
-import { accountTypeLabel } from '@renderer/lib/format';
 
 type FormValues = z.input<typeof accountCreateSchema>;
 
@@ -32,6 +33,7 @@ export function AccountForm({
   account,
   onDone,
 }: AccountFormProps): React.JSX.Element {
+  const { t } = useTranslation();
   const {
     register,
     control,
@@ -48,13 +50,13 @@ export function AccountForm({
 
   const create = useApiMutation('accounts.create', {
     onSuccess: () => {
-      toast.success('Conta criada');
+      toast.success(t('accounts.created'));
       onDone();
     },
   });
   const update = useApiMutation('accounts.update', {
     onSuccess: () => {
-      toast.success('Conta atualizada');
+      toast.success(t('accounts.updated'));
       onDone();
     },
   });
@@ -81,7 +83,7 @@ export function AccountForm({
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       <div className="space-y-2">
-        <Label htmlFor="account-name">Nome</Label>
+        <Label htmlFor="account-name">{t('accounts.fieldName')}</Label>
         <Input
           id="account-name"
           autoFocus
@@ -89,11 +91,13 @@ export function AccountForm({
           {...register('name')}
         />
         {errors.name && (
-          <p className="text-sm text-destructive">{errors.name.message}</p>
+          <p className="text-sm text-destructive">
+            {translateKey(errors.name.message ?? '', { max: 80 })}
+          </p>
         )}
       </div>
       <div className="space-y-2">
-        <Label htmlFor="account-type">Tipo</Label>
+        <Label htmlFor="account-type">{t('accounts.fieldType')}</Label>
         <Controller
           control={control}
           name="type"
@@ -105,7 +109,7 @@ export function AccountForm({
               <SelectContent>
                 {accountTypeSchema.options.map((type) => (
                   <SelectItem key={type} value={type}>
-                    {accountTypeLabel(type)}
+                    {t(`accountTypes.${type}`)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -113,11 +117,15 @@ export function AccountForm({
           )}
         />
         {errors.type && (
-          <p className="text-sm text-destructive">{errors.type.message}</p>
+          <p className="text-sm text-destructive">
+            {translateKey(errors.type.message ?? '', {})}
+          </p>
         )}
       </div>
       <div className="space-y-2">
-        <Label htmlFor="account-balance">Saldo inicial</Label>
+        <Label htmlFor="account-balance">
+          {t('accounts.fieldInitialBalance')}
+        </Label>
         <Controller
           control={control}
           name="initialBalanceMinor"
@@ -132,16 +140,16 @@ export function AccountForm({
         />
         {errors.initialBalanceMinor && (
           <p className="text-sm text-destructive">
-            {errors.initialBalanceMinor.message}
+            {translateKey(errors.initialBalanceMinor.message ?? '', {})}
           </p>
         )}
       </div>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onDone}>
-          Cancelar
+          {t('common.cancel')}
         </Button>
         <Button type="submit" disabled={pending}>
-          Salvar
+          {t('common.save')}
         </Button>
       </div>
     </form>

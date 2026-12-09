@@ -1,5 +1,6 @@
 import { MoreHorizontal, Plus } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import type { Account, AccountWithBalance } from '@shared/schemas/account';
 import { AccountForm } from '@renderer/components/AccountForm';
@@ -31,7 +32,6 @@ import {
   TableRow,
 } from '@renderer/components/ui/table';
 import { useAccounts, useApiMutation } from '@renderer/lib/api';
-import { accountTypeLabel } from '@renderer/lib/format';
 import { useFormatting } from '@renderer/lib/settings';
 import { cn } from '@renderer/lib/utils';
 
@@ -41,6 +41,7 @@ type FormState =
   | { mode: 'edit'; account: Account };
 
 export function AccountsRoute(): React.JSX.Element {
+  const { t } = useTranslation();
   const { formatMoney } = useFormatting();
   const [showArchived, setShowArchived] = useState(false);
   const [formState, setFormState] = useState<FormState>({ mode: 'closed' });
@@ -50,17 +51,17 @@ export function AccountsRoute(): React.JSX.Element {
   const archive = useApiMutation('accounts.archive', {
     onSuccess: (_data, vars) =>
       void toast.success(
-        vars.archived ? 'Conta arquivada' : 'Conta desarquivada',
+        vars.archived ? t('accounts.archived') : t('accounts.unarchived'),
       ),
   });
   const remove = useApiMutation('accounts.delete', {
-    onSuccess: () => void toast.success('Conta excluída'),
+    onSuccess: () => void toast.success(t('accounts.deleted')),
   });
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Contas</h1>
+        <h1 className="text-2xl font-semibold">{t('accounts.title')}</h1>
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
             <Switch
@@ -68,10 +69,10 @@ export function AccountsRoute(): React.JSX.Element {
               checked={showArchived}
               onCheckedChange={setShowArchived}
             />
-            <Label htmlFor="show-archived">Mostrar arquivadas</Label>
+            <Label htmlFor="show-archived">{t('accounts.showArchived')}</Label>
           </div>
           <Button onClick={() => setFormState({ mode: 'create' })}>
-            <Plus /> Nova conta
+            <Plus /> {t('accounts.new')}
           </Button>
         </div>
       </div>
@@ -80,20 +81,20 @@ export function AccountsRoute(): React.JSX.Element {
         <Skeleton className="h-40 w-full" />
       ) : !accounts || accounts.length === 0 ? (
         <div className="flex flex-col items-center gap-4 rounded-lg border border-dashed py-16">
-          <p className="text-muted-foreground">
-            Nenhuma conta ainda — crie a primeira
-          </p>
+          <p className="text-muted-foreground">{t('accounts.empty')}</p>
           <Button onClick={() => setFormState({ mode: 'create' })}>
-            <Plus /> Nova conta
+            <Plus /> {t('accounts.new')}
           </Button>
         </div>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Nome</TableHead>
-              <TableHead>Tipo</TableHead>
-              <TableHead className="text-right">Saldo atual</TableHead>
+              <TableHead>{t('accounts.colName')}</TableHead>
+              <TableHead>{t('accounts.colType')}</TableHead>
+              <TableHead className="text-right">
+                {t('accounts.colBalance')}
+              </TableHead>
               <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
@@ -104,11 +105,13 @@ export function AccountsRoute(): React.JSX.Element {
                   <span className="flex items-center gap-2">
                     {account.name}
                     {account.archived && (
-                      <Badge variant="secondary">Arquivada</Badge>
+                      <Badge variant="secondary">
+                        {t('accounts.archivedBadge')}
+                      </Badge>
                     )}
                   </span>
                 </TableCell>
-                <TableCell>{accountTypeLabel(account.type)}</TableCell>
+                <TableCell>{t(`accountTypes.${account.type}`)}</TableCell>
                 <TableCell
                   className={cn(
                     'text-right tabular-nums',
@@ -123,7 +126,9 @@ export function AccountsRoute(): React.JSX.Element {
                       <Button
                         variant="ghost"
                         size="icon"
-                        aria-label={`Ações de ${account.name}`}
+                        aria-label={t('accounts.actionsFor', {
+                          name: account.name,
+                        })}
                       >
                         <MoreHorizontal />
                       </Button>
@@ -132,7 +137,7 @@ export function AccountsRoute(): React.JSX.Element {
                       <DropdownMenuItem
                         onSelect={() => setFormState({ mode: 'edit', account })}
                       >
-                        Editar
+                        {t('common.edit')}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onSelect={() =>
@@ -142,13 +147,15 @@ export function AccountsRoute(): React.JSX.Element {
                           })
                         }
                       >
-                        {account.archived ? 'Desarquivar' : 'Arquivar'}
+                        {account.archived
+                          ? t('common.unarchive')
+                          : t('common.archive')}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         variant="destructive"
                         onSelect={() => setToDelete(account)}
                       >
-                        Excluir
+                        {t('common.delete')}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -166,10 +173,12 @@ export function AccountsRoute(): React.JSX.Element {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {formState.mode === 'edit' ? 'Editar conta' : 'Nova conta'}
+              {formState.mode === 'edit'
+                ? t('accounts.editTitle')
+                : t('accounts.new')}
             </DialogTitle>
             <DialogDescription>
-              Informe o nome, o tipo e o saldo inicial da conta.
+              {t('accounts.formDescription')}
             </DialogDescription>
           </DialogHeader>
           {formState.mode !== 'closed' && (
@@ -185,9 +194,9 @@ export function AccountsRoute(): React.JSX.Element {
 
       <ConfirmDialog
         open={toDelete !== null}
-        title="Excluir conta"
-        description={`Excluir "${toDelete?.name ?? ''}" definitivamente? Esta ação não pode ser desfeita.`}
-        confirmLabel="Excluir"
+        title={t('accounts.deleteTitle')}
+        description={t('accounts.deleteBody', { name: toDelete?.name ?? '' })}
+        confirmLabel={t('common.delete')}
         onOpenChange={(open) => !open && setToDelete(null)}
         onConfirm={() => {
           if (toDelete) remove.mutate({ id: toDelete.id });

@@ -42,15 +42,3 @@ export function weekStartsOn(region: string): 0 | 1 {
   }
   return SUNDAY_REGIONS.has(region) ? 0 : 1;
 }
-
-const ACCOUNT_TYPE_LABELS: Record<string, string> = {
-  checking: 'Conta corrente',
-  savings: 'Poupança',
-  wallet: 'Carteira',
-  investment: 'Investimentos',
-  other: 'Outra',
-};
-
-export function accountTypeLabel(type: string): string {
-  return ACCOUNT_TYPE_LABELS[type] ?? type;
-}

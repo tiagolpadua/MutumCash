@@ -179,3 +179,16 @@ test('a blocked currency change toasts and resets the fields', async () => {
   await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
   expect(screen.getByLabelText('Moeda')).toHaveTextContent(/BRL — /);
 });
+
+test('Welcome falls back to US when the OS region is not a known country', async () => {
+  vi.stubGlobal('navigator', { languages: ['en-ZZ'], language: 'en-ZZ' });
+  invoke.mockResolvedValue({ ok: true, data: BRL });
+  const user = userEvent.setup();
+  render(withClient(<WelcomeRoute />));
+  await user.click(screen.getByRole('button', { name: 'Continue' }));
+  expect(invoke).toHaveBeenCalledWith('settings.initialize', {
+    language: 'en',
+    region: 'US',
+    currency: 'USD',
+  });
+});

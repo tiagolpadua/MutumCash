@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { CalendarIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { isoToLocalDate, isValidISODate, todayISO } from '@shared/dates';
@@ -30,13 +31,14 @@ import {
 } from '@renderer/components/ui/select';
 import { Textarea } from '@renderer/components/ui/textarea';
 import { useAccounts, useApiMutation, useCategories } from '@renderer/lib/api';
+import { translateKey } from '@renderer/lib/i18n';
 import { dateFnsLocale, weekStartsOn } from '@renderer/lib/format';
 import { useFormatting } from '@renderer/lib/settings';
 import { useUiStore } from '@renderer/stores/ui';
 
 // Observações em branco são tratadas no envio (o schema rejeita '').
 const formSchema = transactionCreateSchema.extend({
-  notes: z.string().max(1000, 'Máximo de 1000 caracteres').optional(),
+  notes: z.string().max(1000, 'validation.tooLong').optional(),
 });
 type FormValues = z.input<typeof formSchema>;
 
@@ -62,6 +64,7 @@ export function TransactionForm({
   transaction,
   onDone,
 }: TransactionFormProps): React.JSX.Element {
+  const { t } = useTranslation();
   const { formatDate, language, region } = useFormatting();
   const month = useUiStore((s) => s.month);
   const accountFilter = useUiStore((s) => s.accountFilter);
@@ -117,13 +120,13 @@ export function TransactionForm({
 
   const create = useApiMutation('transactions.create', {
     onSuccess: () => {
-      toast.success('Lançamento criado');
+      toast.success(t('transactions.created'));
       onDone();
     },
   });
   const update = useApiMutation('transactions.update', {
     onSuccess: () => {
-      toast.success('Lançamento atualizado');
+      toast.success(t('transactions.updated'));
       onDone();
     },
   });
@@ -168,7 +171,9 @@ export function TransactionForm({
   return (
     <form onSubmit={onSubmit} className="space-y-4 px-4 pb-4" noValidate>
       <div className="space-y-2">
-        <Label htmlFor="tx-description">Descrição</Label>
+        <Label htmlFor="tx-description">
+          {t('transactions.fieldDescription')}
+        </Label>
         <Input
           id="tx-description"
           autoFocus
@@ -177,13 +182,13 @@ export function TransactionForm({
         />
         {errors.description && (
           <p className="text-sm text-destructive">
-            {errors.description.message}
+            {translateKey(errors.description.message ?? '', { max: 200 })}
           </p>
         )}
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="tx-amount">Valor</Label>
+        <Label htmlFor="tx-amount">{t('transactions.fieldAmount')}</Label>
         <Controller
           control={control}
           name="amountMinor"
@@ -197,13 +202,13 @@ export function TransactionForm({
         />
         {errors.amountMinor && (
           <p className="text-sm text-destructive">
-            {errors.amountMinor.message}
+            {translateKey(errors.amountMinor.message ?? '', {})}
           </p>
         )}
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="tx-date">Data</Label>
+        <Label htmlFor="tx-date">{t('transactions.fieldDate')}</Label>
         <Controller
           control={control}
           name="date"
@@ -219,7 +224,7 @@ export function TransactionForm({
                   <CalendarIcon />
                   {isValidISODate(field.value)
                     ? formatDate(field.value)
-                    : 'Escolha a data'}
+                    : t('transactions.chooseDate')}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="start">
@@ -241,12 +246,14 @@ export function TransactionForm({
           )}
         />
         {errors.date && (
-          <p className="text-sm text-destructive">{errors.date.message}</p>
+          <p className="text-sm text-destructive">
+            {translateKey(errors.date.message ?? '', {})}
+          </p>
         )}
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="tx-account">Conta</Label>
+        <Label htmlFor="tx-account">{t('transactions.fieldAccount')}</Label>
         <Controller
           control={control}
           name="accountId"
@@ -256,12 +263,14 @@ export function TransactionForm({
               onValueChange={(v) => field.onChange(Number(v))}
             >
               <SelectTrigger id="tx-account" className="w-full">
-                <SelectValue placeholder="Escolha a conta" />
+                <SelectValue placeholder={t('transactions.chooseAccount')} />
               </SelectTrigger>
               <SelectContent>
                 {showArchivedCurrent && transaction?.accountId != null && (
                   <SelectItem value={String(transaction.accountId)}>
-                    {transaction.accountName} (arquivada)
+                    {t('transactions.accountArchivedSuffix', {
+                      name: transaction.accountName ?? '',
+                    })}
                   </SelectItem>
                 )}
                 {activeAccounts.map((a) => (
@@ -274,12 +283,14 @@ export function TransactionForm({
           )}
         />
         {errors.accountId && (
-          <p className="text-sm text-destructive">Escolha a conta</p>
+          <p className="text-sm text-destructive">
+            {t('transactions.chooseAccount')}
+          </p>
         )}
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="tx-category">Categoria</Label>
+        <Label htmlFor="tx-category">{t('transactions.fieldCategory')}</Label>
         <Controller
           control={control}
           name="categoryId"
@@ -294,7 +305,9 @@ export function TransactionForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={NO_CATEGORY}>Sem categoria</SelectItem>
+                <SelectItem value={NO_CATEGORY}>
+                  {t('transactions.noCategory')}
+                </SelectItem>
                 {categories.map((c) => (
                   <SelectItem key={c.id} value={String(c.id)}>
                     {c.name}
@@ -322,24 +335,28 @@ export function TransactionForm({
           )}
         />
         <Label htmlFor="tx-paid">
-          {kind === 'income' ? 'Recebido' : 'Pago'}
+          {kind === 'income'
+            ? t('transactions.received')
+            : t('transactions.paid')}
         </Label>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="tx-notes">Observações</Label>
+        <Label htmlFor="tx-notes">{t('transactions.fieldNotes')}</Label>
         <Textarea id="tx-notes" rows={3} {...register('notes')} />
         {errors.notes && (
-          <p className="text-sm text-destructive">{errors.notes.message}</p>
+          <p className="text-sm text-destructive">
+            {translateKey(errors.notes.message ?? '', { max: 1000 })}
+          </p>
         )}
       </div>
 
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onDone}>
-          Cancelar
+          {t('common.cancel')}
         </Button>
         <Button type="submit" disabled={pending}>
-          Salvar
+          {t('common.save')}
         </Button>
       </div>
     </form>
