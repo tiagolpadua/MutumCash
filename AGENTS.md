@@ -68,7 +68,25 @@ Every operation goes through one contract, `src/shared/api.ts`:
 - Two Vitest projects: `node` (`tests/**/*.test.ts`, excluding renderer) and `renderer` (jsdom, `tests/renderer/**`, setup in `tests/renderer/setup.ts`).
 - Add or update tests with every change.
 
-## Git and workflow
+## Feature workflow
+
+Follow these rules for every feature, in this order:
+
+1. **Work in a worktree.** Never develop a feature directly in the main checkout. Create one git worktree per feature under `.worktrees/` at the repository root, branching from `dev`:
+
+   ```bash
+   git worktree add .worktrees/<feature-name> -b feat/<feature-name> dev
+   ```
+
+   Run `npm install` inside the new worktree before building or testing.
+
+2. **Done means `npm run verify` passes.** A feature is not complete until `npm run verify` (typecheck + lint + tests with coverage) succeeds in its worktree. Never merge with failing checks.
+3. **Merge into local `dev`, no pull request.** When the feature is complete, merge its branch into the local `dev` branch. Do not open a PR, and do not merge into or push `main` unless explicitly asked.
+4. **Clean up after the merge.**
+   - Remove the worktree (`git worktree remove .worktrees/<feature-name>`) and delete its merged branch (`git branch -d feat/<feature-name>`).
+   - Move the feature's spec and plan to `docs/superpowers/specs/archived/` and `docs/superpowers/plans/archived/` (with `git mv`), and commit that on `dev`.
+
+## Git
 
 - Conventional commit prefixes: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`.
 - The maintainer often commits while work is in progress — check `git log` / `git status` before assuming what is or isn't committed.

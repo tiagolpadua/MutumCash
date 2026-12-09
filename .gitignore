@@ -150,3 +150,6 @@ out/
 
 # Saída antiga do Electron Forge + webpack
 .webpack/
+
+# Feature worktrees (see AGENTS.md)
+.worktrees/
