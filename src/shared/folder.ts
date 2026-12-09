@@ -5,3 +5,10 @@ export type RecentEntry = {
   folderId: string;
   lastOpenedAt: string;
 };
+
+/** Synchronization state of the currently open data folder session. */
+export type SyncStatus =
+  | { state: 'saved'; at: string }
+  | { state: 'saving' }
+  | { state: 'error'; reason: string; lastSavedAt: string | null }
+  | { state: 'conflict'; folderBy: string | null; folderAt: string | null };
