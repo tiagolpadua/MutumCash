@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { digitsToCents, formatCents } from '@shared/money';
 import { Button } from '@renderer/components/ui/button';
@@ -24,7 +25,12 @@ export function MoneyInput({
   id,
   className,
 }: MoneyInputProps): React.JSX.Element {
-  const negative = allowNegative && value < 0;
+  const [armed, setArmed] = useState(value < 0);
+  // Sincroniza quando o valor muda por fora para um número não nulo.
+  if (value !== 0 && armed !== value < 0) setArmed(value < 0);
+  const negative = allowNegative && armed;
+  const display =
+    negative && value === 0 ? `-${formatCents(0)}` : formatCents(value);
 
   return (
     <div className="flex items-center gap-2">
@@ -35,10 +41,10 @@ export function MoneyInput({
         autoComplete="off"
         className={cn(
           'text-right tabular-nums',
-          value < 0 && 'text-destructive',
+          negative && 'text-destructive',
           className,
         )}
-        value={formatCents(value)}
+        value={display}
         onChange={(e) => {
           onChange(digitsToCents(e.target.value, negative));
           moveCaretToEnd(e.target);
@@ -47,7 +53,7 @@ export function MoneyInput({
           if (e.key === 'Backspace') {
             e.preventDefault();
             const next = Math.trunc(Math.abs(value) / 10);
-            onChange(negative ? -next : next);
+            onChange(negative && next !== 0 ? -next : next);
           }
         }}
         onFocus={(e) => moveCaretToEnd(e.currentTarget)}
@@ -59,7 +65,11 @@ export function MoneyInput({
           variant="outline"
           size="icon"
           aria-label={negative ? 'Tornar positivo' : 'Tornar negativo'}
-          onClick={() => onChange(-value)}
+          aria-pressed={negative}
+          onClick={() => {
+            setArmed(!negative);
+            onChange(value === 0 ? 0 : -value);
+          }}
         >
           {negative ? <Plus /> : <Minus />}
         </Button>
