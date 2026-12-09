@@ -1,22 +1,23 @@
-import { contextBridge } from 'electron';
-import { electronAPI } from '@electron-toolkit/preload';
+import { contextBridge, ipcRenderer } from 'electron';
+import type { OpInput, OpName, OpOutput } from '@shared/api';
+import type { Result } from '@shared/errors';
 
-// Custom APIs for renderer
-const api = {};
+const DATA_CHANGED_CHANNEL = 'data:changed';
 
-// Use `contextBridge` APIs to expose Electron APIs to
-// renderer only if context isolation is enabled, otherwise
-// just add to the DOM global.
-if (process.contextIsolated) {
-  try {
-    contextBridge.exposeInMainWorld('electron', electronAPI);
-    contextBridge.exposeInMainWorld('api', api);
-  } catch (error) {
-    console.error(error);
-  }
-} else {
-  // @ts-ignore (define in dts)
-  window.electron = electronAPI;
-  // @ts-ignore (define in dts)
-  window.api = api;
-}
+const api = {
+  invoke<K extends OpName>(
+    name: K,
+    input: OpInput<K>,
+  ): Promise<Result<OpOutput<K>>> {
+    return ipcRenderer.invoke(`api:${name}`, input);
+  },
+  onDataChanged(cb: () => void): () => void {
+    const listener = (): void => cb();
+    ipcRenderer.on(DATA_CHANGED_CHANNEL, listener);
+    return () => {
+      ipcRenderer.removeListener(DATA_CHANGED_CHANNEL, listener);
+    };
+  },
+};
+
+contextBridge.exposeInMainWorld('api', api);

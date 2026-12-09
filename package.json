@@ -29,7 +29,6 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
-    "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
