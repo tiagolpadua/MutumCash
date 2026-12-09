@@ -14,6 +14,7 @@ void i18n.use(initReactI18next).init({
 
 export function setLanguage(language: Language): void {
   if (i18n.language !== language) void i18n.changeLanguage(language);
+  document.documentElement.lang = language;
 }
 
 /** Translates an error key; undefined when the key does not exist. */

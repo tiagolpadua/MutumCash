@@ -20,8 +20,10 @@ describe('renderer i18n', () => {
       i18n.getFixedT('pt-BR')('common.retry'),
     );
     expect(translateKey('common.retry', {})).not.toBe('Try again');
+    expect(document.documentElement.lang).toBe('pt-BR');
     setLanguage('es');
     expect(i18n.language).toBe('es');
+    expect(document.documentElement.lang).toBe('es');
   });
 
   test('unknown keys yield undefined', () => {

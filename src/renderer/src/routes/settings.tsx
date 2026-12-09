@@ -37,7 +37,9 @@ export function SettingsRoute(): React.JSX.Element {
     onError: (err) => {
       if (!(err instanceof AppError)) return;
       if (err.key === RELABEL) setConfirmOpen(true);
-      else if (err.key === BLOCKED) setDraft(savedValue);
+      else if (err.key === BLOCKED) {
+        setDraft((d) => ({ ...d, currency: saved.currency }));
+      }
     },
   });
 

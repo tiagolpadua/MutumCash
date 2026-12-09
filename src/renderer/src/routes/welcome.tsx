@@ -1,5 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AppError } from '@shared/errors';
 import { matchLanguage } from '@shared/i18n';
 import {
   defaultCurrencyForRegion,
@@ -13,6 +15,8 @@ import {
 import { Button } from '@renderer/components/ui/button';
 import { useApiMutation } from '@renderer/lib/api';
 import { setLanguage } from '@renderer/lib/i18n';
+
+const ALREADY_INITIALIZED = 'errors.settingsAlreadyInitialized';
 
 function osDefaults(): SettingsValue {
   const preferred = navigator.languages.length
@@ -32,7 +36,16 @@ export function WelcomeRoute(): React.JSX.Element {
   const { t } = useTranslation();
   const [value, setValue] = useState<SettingsValue>(osDefaults);
   useLayoutEffect(() => setLanguage(value.language), [value.language]);
-  const initialize = useApiMutation('settings.initialize');
+  const queryClient = useQueryClient();
+  const initialize = useApiMutation('settings.initialize', {
+    silentKeys: [ALREADY_INITIALIZED],
+    onError: async (err) => {
+      // Settings exist already (e.g. another window): let the gate move on.
+      if (err instanceof AppError && err.key === ALREADY_INITIALIZED) {
+        await queryClient.invalidateQueries({ queryKey: ['settings'] });
+      }
+    },
+  });
 
   return (
     <div className="flex h-screen flex-col items-center justify-center p-6">

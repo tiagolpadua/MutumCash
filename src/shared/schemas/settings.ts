@@ -17,7 +17,9 @@ export const currencySchema = z
   .refine(isSupportedCurrency, 'validation.invalidCurrency');
 
 export const settingsInitializeSchema = z.object({
-  language: languageSchema.describe('UI language: en, pt-BR or es'),
+  language: languageSchema.describe(
+    `UI language: ${SUPPORTED_LANGUAGES.map((l) => l.code).join(', ')}`,
+  ),
   region: regionSchema.describe('ISO 3166-1 alpha-2 country code, e.g. BR'),
   currency: currencySchema.describe(
     'ISO 4217 currency code with 0, 2 or 3 minor digits, e.g. BRL',

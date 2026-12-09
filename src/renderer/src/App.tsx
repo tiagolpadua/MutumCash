@@ -20,7 +20,6 @@ import { SettingsRoute } from '@renderer/routes/settings';
 import { TransactionsRoute } from '@renderer/routes/transactions';
 
 function Shell(): React.JSX.Element {
-  useDataChangedInvalidation();
   return (
     <SidebarProvider>
       <AppSidebar />
@@ -42,6 +41,12 @@ function Shell(): React.JSX.Element {
   );
 }
 
+/** Mounted once, above the startup gate, so Welcome also reacts to DB changes. */
+function DataChangedListener(): null {
+  useDataChangedInvalidation();
+  return null;
+}
+
 function App(): React.JSX.Element {
   useTheme();
   const [queryClient] = useState(
@@ -55,6 +60,7 @@ function App(): React.JSX.Element {
   );
   return (
     <QueryClientProvider client={queryClient}>
+      <DataChangedListener />
       <TooltipProvider>
         <HashRouter>
           <StartupGate>

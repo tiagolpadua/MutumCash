@@ -74,7 +74,7 @@ app
     } catch (e) {
       dialog.showErrorBox(
         'MutumCash',
-        `Não foi possível abrir o banco de dados: ${e instanceof Error ? e.message : String(e)}`,
+        `Could not open the database: ${e instanceof Error ? e.message : String(e)}`,
       );
       app.quit();
       return;
@@ -97,7 +97,7 @@ app
   .catch((e: unknown) => {
     dialog.showErrorBox(
       'MutumCash',
-      `Erro ao iniciar: ${e instanceof Error ? e.message : String(e)}`,
+      `Startup failed: ${e instanceof Error ? e.message : String(e)}`,
     );
     app.quit();
   });

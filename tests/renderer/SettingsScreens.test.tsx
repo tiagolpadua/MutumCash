@@ -162,7 +162,7 @@ test('relabel needs confirmation, then retries with confirmRelabel and no error 
   );
 });
 
-test('a blocked currency change toasts and resets the fields', async () => {
+test('a blocked currency change toasts and resets only the currency', async () => {
   const user = userEvent.setup();
   invoke.mockResolvedValue(fail('errors.currencyChangeBlocked'));
   setLanguage('pt-BR');
@@ -174,10 +174,37 @@ test('a blocked currency change toasts and resets the fields', async () => {
       </Wrapper>,
     ),
   );
+  await pick(user, /Idioma/, /English/);
   await pick(user, /Moeda/, /JPY — /);
   await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
   await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
   expect(screen.getByLabelText('Moeda')).toHaveTextContent(/BRL — /);
+  expect(screen.getByLabelText('Idioma')).toHaveTextContent(/English/);
+});
+
+test('Welcome refreshes settings when they were already initialized', async () => {
+  invoke.mockImplementation((name) =>
+    Promise.resolve(
+      name === 'settings.initialize'
+        ? fail('errors.settingsAlreadyInitialized')
+        : { ok: true, data: BRL },
+    ),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const invalidate = vi.spyOn(client, 'invalidateQueries');
+  const user = userEvent.setup();
+  render(
+    <QueryClientProvider client={client}>
+      <WelcomeRoute />
+    </QueryClientProvider>,
+  );
+  await user.click(screen.getByRole('button', { name: 'Continue' }));
+  await waitFor(() =>
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['settings'] }),
+  );
+  expect(toast.error).not.toHaveBeenCalled();
 });
 
 test('Welcome falls back to US when the OS region is not a known country', async () => {

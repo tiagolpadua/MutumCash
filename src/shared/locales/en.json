@@ -8,6 +8,9 @@
     "loading": "Loading…",
     "retry": "Try again",
     "close": "Close",
+    "sidebar": "Sidebar",
+    "sidebarDescription": "Displays the mobile sidebar.",
+    "toggleSidebar": "Toggle sidebar",
     "archive": "Archive",
     "unarchive": "Unarchive",
     "makePositive": "Make positive",
@@ -22,7 +25,7 @@
     "accountHasTransactions": "This account has transactions. Archive it instead of deleting it.",
     "unknownOperation": "Unknown operation: {{name}}",
     "unexpected": "Unexpected error",
-    "currencyChangeBlocked": "The currency cannot be changed because existing accounts use a different number of decimal places",
+    "currencyChangeBlocked": "The currency cannot be changed because the new currency uses a different number of decimal places than the current one, and accounts already exist",
     "currencyRelabelNeedsConfirmation": "Changing the currency only relabels existing amounts without converting them. Confirm to continue.",
     "settingsAlreadyInitialized": "Settings have already been initialized",
     "settingsNotInitialized": "Settings have not been initialized yet"

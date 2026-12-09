@@ -8,6 +8,9 @@
     "loading": "Cargando…",
     "retry": "Reintentar",
     "close": "Cerrar",
+    "sidebar": "Barra lateral",
+    "sidebarDescription": "Muestra la barra lateral en el modo móvil.",
+    "toggleSidebar": "Alternar barra lateral",
     "archive": "Archivar",
     "unarchive": "Desarchivar",
     "makePositive": "Cambiar a positivo",
@@ -22,7 +25,7 @@
     "accountHasTransactions": "Esta cuenta tiene movimientos. Archívala en lugar de eliminarla.",
     "unknownOperation": "Operación desconocida: {{name}}",
     "unexpected": "Error inesperado",
-    "currencyChangeBlocked": "No se puede cambiar la moneda porque hay cuentas que usan un número distinto de decimales",
+    "currencyChangeBlocked": "No se puede cambiar la moneda porque la nueva moneda usa un número de decimales distinto del actual y ya existen cuentas",
     "currencyRelabelNeedsConfirmation": "Cambiar la moneda solo renombra los importes existentes, sin convertirlos. Confirma para continuar.",
     "settingsAlreadyInitialized": "La configuración ya fue inicializada",
     "settingsNotInitialized": "La configuración aún no ha sido inicializada"
