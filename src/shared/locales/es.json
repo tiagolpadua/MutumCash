@@ -1,0 +1,61 @@
+{
+  "common": {
+    "appName": "MutumCash",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "delete": "Eliminar",
+    "edit": "Editar",
+    "loading": "Cargando…",
+    "retry": "Reintentar"
+  },
+  "errors": {
+    "accountNotFound": "Cuenta no encontrada",
+    "categoryNotFound": "Categoría no encontrada",
+    "transactionNotFound": "Movimiento no encontrado",
+    "accountArchived": "Esta cuenta está archivada",
+    "categoryKindMismatch": "La categoría no corresponde al tipo de movimiento",
+    "accountHasTransactions": "Esta cuenta tiene movimientos. Archívala en lugar de eliminarla.",
+    "unknownOperation": "Operación desconocida: {{name}}",
+    "unexpected": "Error inesperado",
+    "currencyChangeBlocked": "No se puede cambiar la moneda porque hay cuentas que usan un número distinto de decimales",
+    "currencyRelabelNeedsConfirmation": "Cambiar la moneda solo renombra los importes existentes, sin convertirlos. Confirma para continuar.",
+    "settingsAlreadyInitialized": "La configuración ya fue inicializada",
+    "settingsNotInitialized": "La configuración aún no ha sido inicializada"
+  },
+  "validation": {
+    "invalidId": "Identificador no válido",
+    "invalidDate": "Fecha no válida; usa el formato AAAA-MM-DD",
+    "invalidMonth": "Mes no válido; usa el formato AAAA-MM",
+    "required": "Este campo no puede estar vacío",
+    "tooLong": "Usa como máximo {{max}} caracteres",
+    "invalidAmount": "Importe no válido",
+    "amountRange": "El importe excede el límite permitido",
+    "invalidColor": "Color no válido; usa el formato #RRGGBB",
+    "invalidLanguage": "Idioma no compatible",
+    "invalidRegion": "Región no válida",
+    "invalidCurrency": "Moneda no compatible",
+    "invalidField": "Valor no válido para \"{{field}}\"",
+    "invalidInput": "Entrada no válida"
+  },
+  "categories": {
+    "food": "Alimentación",
+    "housing": "Vivienda",
+    "transport": "Transporte",
+    "health": "Salud",
+    "education": "Educación",
+    "leisure": "Ocio",
+    "shopping": "Compras",
+    "bills": "Facturas y servicios",
+    "other_expense": "Otros",
+    "salary": "Salario",
+    "investments": "Inversiones",
+    "other_income": "Otros"
+  },
+  "accountTypes": {
+    "checking": "Cuenta corriente",
+    "savings": "Ahorros",
+    "wallet": "Billetera",
+    "investment": "Inversiones",
+    "other": "Otra"
+  }
+}

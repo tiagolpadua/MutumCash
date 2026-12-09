@@ -1,0 +1,61 @@
+{
+  "common": {
+    "appName": "MutumCash",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "loading": "Loading…",
+    "retry": "Try again"
+  },
+  "errors": {
+    "accountNotFound": "Account not found",
+    "categoryNotFound": "Category not found",
+    "transactionNotFound": "Transaction not found",
+    "accountArchived": "This account is archived",
+    "categoryKindMismatch": "The category does not match the transaction type",
+    "accountHasTransactions": "This account has transactions. Archive it instead of deleting it.",
+    "unknownOperation": "Unknown operation: {{name}}",
+    "unexpected": "Unexpected error",
+    "currencyChangeBlocked": "The currency cannot be changed because existing accounts use a different number of decimal places",
+    "currencyRelabelNeedsConfirmation": "Changing the currency only relabels existing amounts without converting them. Confirm to continue.",
+    "settingsAlreadyInitialized": "Settings have already been initialized",
+    "settingsNotInitialized": "Settings have not been initialized yet"
+  },
+  "validation": {
+    "invalidId": "Invalid identifier",
+    "invalidDate": "Invalid date; use the format YYYY-MM-DD",
+    "invalidMonth": "Invalid month; use the format YYYY-MM",
+    "required": "This field cannot be empty",
+    "tooLong": "Use at most {{max}} characters",
+    "invalidAmount": "Invalid amount",
+    "amountRange": "The amount is outside the allowed range",
+    "invalidColor": "Invalid color; use the format #RRGGBB",
+    "invalidLanguage": "Unsupported language",
+    "invalidRegion": "Invalid region",
+    "invalidCurrency": "Unsupported currency",
+    "invalidField": "Invalid value for \"{{field}}\"",
+    "invalidInput": "Invalid input"
+  },
+  "categories": {
+    "food": "Food",
+    "housing": "Housing",
+    "transport": "Transport",
+    "health": "Health",
+    "education": "Education",
+    "leisure": "Leisure",
+    "shopping": "Shopping",
+    "bills": "Bills and utilities",
+    "other_expense": "Other",
+    "salary": "Salary",
+    "investments": "Investments",
+    "other_income": "Other"
+  },
+  "accountTypes": {
+    "checking": "Checking account",
+    "savings": "Savings",
+    "wallet": "Wallet",
+    "investment": "Investments",
+    "other": "Other"
+  }
+}

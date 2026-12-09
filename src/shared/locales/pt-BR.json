@@ -1,0 +1,61 @@
+{
+  "common": {
+    "appName": "MutumCash",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "delete": "Excluir",
+    "edit": "Editar",
+    "loading": "Carregando…",
+    "retry": "Tentar novamente"
+  },
+  "errors": {
+    "accountNotFound": "Conta não encontrada",
+    "categoryNotFound": "Categoria não encontrada",
+    "transactionNotFound": "Lançamento não encontrado",
+    "accountArchived": "Esta conta está arquivada",
+    "categoryKindMismatch": "A categoria não corresponde ao tipo do lançamento",
+    "accountHasTransactions": "Esta conta tem lançamentos. Arquive-a em vez de excluir.",
+    "unknownOperation": "Operação desconhecida: {{name}}",
+    "unexpected": "Erro inesperado",
+    "currencyChangeBlocked": "Não é possível alterar a moeda porque há contas que usam um número diferente de casas decimais",
+    "currencyRelabelNeedsConfirmation": "Alterar a moeda apenas renomeia os valores existentes, sem convertê-los. Confirme para continuar.",
+    "settingsAlreadyInitialized": "As configurações já foram inicializadas",
+    "settingsNotInitialized": "As configurações ainda não foram inicializadas"
+  },
+  "validation": {
+    "invalidId": "Identificador inválido",
+    "invalidDate": "Data inválida; use o formato AAAA-MM-DD",
+    "invalidMonth": "Mês inválido; use o formato AAAA-MM",
+    "required": "Este campo não pode ficar vazio",
+    "tooLong": "Use no máximo {{max}} caracteres",
+    "invalidAmount": "Valor inválido",
+    "amountRange": "O valor excede o limite permitido",
+    "invalidColor": "Cor inválida; use o formato #RRGGBB",
+    "invalidLanguage": "Idioma não suportado",
+    "invalidRegion": "Região inválida",
+    "invalidCurrency": "Moeda não suportada",
+    "invalidField": "Valor inválido para \"{{field}}\"",
+    "invalidInput": "Entrada inválida"
+  },
+  "categories": {
+    "food": "Alimentação",
+    "housing": "Moradia",
+    "transport": "Transporte",
+    "health": "Saúde",
+    "education": "Educação",
+    "leisure": "Lazer",
+    "shopping": "Compras",
+    "bills": "Contas e serviços",
+    "other_expense": "Outros",
+    "salary": "Salário",
+    "investments": "Investimentos",
+    "other_income": "Outros"
+  },
+  "accountTypes": {
+    "checking": "Conta corrente",
+    "savings": "Poupança",
+    "wallet": "Carteira",
+    "investment": "Investimentos",
+    "other": "Outra"
+  }
+}
