@@ -6,7 +6,7 @@ import { setLanguage } from '@renderer/lib/i18n';
 import { SettingsProvider, useSettingsQuery } from '@renderer/lib/settings';
 import { WelcomeRoute } from '@renderer/routes/welcome';
 
-function Splash(): React.JSX.Element {
+export function Splash(): React.JSX.Element {
   const { t } = useTranslation();
   return (
     <output

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { AppSidebar } from '@renderer/components/AppSidebar';
+import { FolderGate } from '@renderer/components/FolderGate';
 import { MonthPicker } from '@renderer/components/MonthPicker';
 import { StartupGate } from '@renderer/components/StartupGate';
 import { SidebarInset, SidebarProvider } from '@renderer/components/ui/sidebar';
@@ -63,9 +64,11 @@ function App(): React.JSX.Element {
       <DataChangedListener />
       <TooltipProvider>
         <HashRouter>
-          <StartupGate>
-            <Shell />
-          </StartupGate>
+          <FolderGate>
+            <StartupGate>
+              <Shell />
+            </StartupGate>
+          </FolderGate>
         </HashRouter>
         <Toaster />
       </TooltipProvider>
