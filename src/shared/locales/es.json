@@ -39,7 +39,8 @@
     "backupSafetyFailed": "No se pudo crear una copia de seguridad previa antes de restaurar. Tus datos actuales no fueron modificados.",
     "inspectionExpired": "Esta vista previa de la copia de seguridad ha caducado. Selecciona la copia de seguridad de nuevo para restaurarla.",
     "restoreFailed": "No se pudo restaurar la copia de seguridad. Se conservaron tus datos anteriores.",
-    "restoreDuringConflict": "Resuelve el conflicto de sincronización antes de restaurar una copia de seguridad"
+    "restoreDuringConflict": "Resuelve el conflicto de sincronización antes de restaurar una copia de seguridad",
+    "restoreBlockedByAgent": "Cierra el cliente de IA conectado a MutumCash antes de restaurar"
   },
   "validation": {
     "invalidId": "Identificador no válido",

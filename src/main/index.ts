@@ -10,6 +10,8 @@ import {
 import os from 'node:os';
 import { join } from 'node:path';
 import { electronApp, is, optimizer } from '@electron-toolkit/utils';
+import { liveAgentLocks } from '@core/agent-lock';
+import { DB_FILE } from '@core/folder/constants';
 import { loadMachine } from '@core/folder/machine';
 import type { Answers, Ask, Question } from '@core/folder/open';
 import { latestMigration } from '@core/folder/snapshot';
@@ -340,6 +342,11 @@ app
         if (mainWindow && !mainWindow.isDestroyed()) {
           mainWindow.webContents.send(BACKUP_CHANGED_CHANNEL);
         }
+      },
+      liveAgents: () => {
+        const session = folderController.session;
+        if (!session) return [];
+        return liveAgentLocks(join(session.folder.cacheDir, DB_FILE));
       },
     });
     backup = activeBackup;

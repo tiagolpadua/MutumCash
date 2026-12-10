@@ -132,6 +132,7 @@ interface Harness {
 
 async function makeHarness(
   initialSession: FolderSession | null = null,
+  opts: { liveAgents?: () => number[] } = {},
 ): Promise<Harness> {
   const root = await makeTempDir();
   const defaultBackupDir = join(root, 'backups');
@@ -175,6 +176,7 @@ async function makeHarness(
     paths: { defaultBackupDir, configFile, inspectRoot },
     dialogs,
     notify: notifySpy,
+    liveAgents: opts.liveAgents ?? (() => []),
   };
 
   const controller = createBackupController(deps);
@@ -529,6 +531,46 @@ describe('BackupController', () => {
       expect(res.ok).toBe(true);
       expect(dbExistsBeforeFinish).toBe(true);
       expect(existsSync(workDir)).toBe(false);
+    });
+
+    test('refuses restore with CONFLICT when an AI agent is connected and succeeds once disconnected', async () => {
+      const session = await makeSession({ onboard: true });
+      let agents = [999];
+      const h = await makeHarness(session, { liveAgents: () => agents });
+      const zipPath = join(h.root, 'agent-blocked.zip');
+      const createdAt = '2026-12-08T10:00:00.000Z';
+      createBackup(session.db, {
+        outPath: zipPath,
+        kind: 'manual',
+        appVersion: '1.2.3',
+        folder: { id: session.folder.folderId, name: session.folder.name },
+        now: new Date(createdAt),
+      });
+
+      const inspected = await h.controller.inspect({ path: zipPath });
+      if (!inspected.ok || !inspected.data) throw new Error('inspect failed');
+      const token = inspected.data.token;
+
+      const blocked = await h.controller.restore(token);
+      expect(blocked.ok).toBe(false);
+      if (blocked.ok) throw new Error('expected conflict');
+      expect(blocked.error.code).toBe('CONFLICT');
+      expect(blocked.error.key).toBe('errors.restoreBlockedByAgent');
+      expect(h.restoreSpy).not.toHaveBeenCalled();
+      expect(h.swapSpy).not.toHaveBeenCalled();
+      expect(
+        existsSync(h.defaultBackupDir)
+          ? listBackups(h.defaultBackupDir, session.folder.folderId).filter(
+              (b) => b.kind === 'pre-restore',
+            )
+          : [],
+      ).toEqual([]);
+
+      // Closing the AI client allows retrying with the same held inspection token.
+      agents = [];
+      const retried = await h.controller.restore(token);
+      expect(retried).toEqual({ ok: true, data: { createdAt } });
+      expect(h.restoreSpy).toHaveBeenCalledTimes(1);
     });
   });
 

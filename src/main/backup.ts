@@ -35,6 +35,7 @@ export interface BackupDeps {
     pickFolder(): Promise<string | null>;
   };
   notify(): void;
+  liveAgents: () => number[];
 }
 
 export interface BackupController {
@@ -323,6 +324,9 @@ export function createBackupController(deps: BackupDeps): BackupController {
           held.folderId !== session.folder.folderId
         ) {
           throw new AppError('CONFLICT', 'errors.inspectionExpired');
+        }
+        if (deps.liveAgents().length > 0) {
+          throw new AppError('CONFLICT', 'errors.restoreBlockedByAgent');
         }
 
         const currentHeld = held;

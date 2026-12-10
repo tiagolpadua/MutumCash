@@ -39,7 +39,8 @@
     "backupSafetyFailed": "Não foi possível criar um backup de segurança antes de restaurar. Seus dados atuais não foram alterados.",
     "inspectionExpired": "Esta visualização do backup expirou. Selecione o backup novamente para restaurá-lo.",
     "restoreFailed": "Não foi possível restaurar o backup. Seus dados anteriores foram mantidos.",
-    "restoreDuringConflict": "Resolva o conflito de sincronização antes de restaurar um backup"
+    "restoreDuringConflict": "Resolva o conflito de sincronização antes de restaurar um backup",
+    "restoreBlockedByAgent": "Feche o cliente de IA conectado ao MutumCash antes de restaurar"
   },
   "validation": {
     "invalidId": "Identificador inválido",
