@@ -8,7 +8,7 @@ import {
   writeBackupConfig,
   type BackupConfig,
 } from '@core/backup/config';
-import { createBackup } from '@core/backup/create';
+import { createBackup, type BackupFolderRef } from '@core/backup/create';
 import { ensureFolderBackupDir } from '@core/backup/folder';
 import { inspectBackup, type BackupInspection } from '@core/backup/inspect';
 import { backupFileName, uniqueBackupPath } from '@core/backup/names';
@@ -109,6 +109,42 @@ function removeWorkDir(dir: string): void {
   }
 }
 
+function resolveBackupDirFromConfig(
+  config: BackupConfig,
+  defaultBackupDir: string,
+): { dir: string; isDefault: boolean } {
+  if (config.backupDir !== null) {
+    return { dir: config.backupDir, isDefault: false };
+  }
+  mkdirSync(defaultBackupDir, { recursive: true });
+  return { dir: defaultBackupDir, isDefault: true };
+}
+
+/**
+ * Builds a `HandlerContext` directly from the persisted backup config file
+ * without requiring a running `BackupController` (used by headless modes).
+ */
+export function handlerContextFromConfig(p: {
+  configFile: string;
+  defaultBackupDir: string;
+  folder: BackupFolderRef;
+  appVersion: string;
+  now?: () => Date;
+}): HandlerContext {
+  const config = readBackupConfig(p.configFile);
+  const { dir, isDefault } = resolveBackupDirFromConfig(
+    config,
+    p.defaultBackupDir,
+  );
+  return {
+    backupDir: dir,
+    isDefaultBackupDir: isDefault,
+    folder: p.folder,
+    appVersion: p.appVersion,
+    now: p.now ?? (() => new Date()),
+  };
+}
+
 /**
  * Coordinates backup configuration, automatic daily backups, manual Save As
  * exports, restore inspection tokens, and in-session restore orchestration.
@@ -121,11 +157,7 @@ export function createBackupController(deps: BackupDeps): BackupController {
   let held: HeldInspection | null = null;
 
   function resolveBackupDir(): { dir: string; isDefault: boolean } {
-    if (config.backupDir !== null) {
-      return { dir: config.backupDir, isDefault: false };
-    }
-    mkdirSync(deps.paths.defaultBackupDir, { recursive: true });
-    return { dir: deps.paths.defaultBackupDir, isDefault: true };
+    return resolveBackupDirFromConfig(config, deps.paths.defaultBackupDir);
   }
 
   function dropHeld(): void {

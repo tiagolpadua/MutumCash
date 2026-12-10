@@ -86,9 +86,12 @@ Backups are stored separately from the synced data folder so that a deleted or c
 └──────────────────────────────────────────┘
 ```
 
-- **`src/core/` is the core: Node only, and it never imports `electron`** (a test enforces this). It contains the database (`db/`), data folder lifecycle (`folder/`), `services/`, `handlers`, `invoke` and `watch`. Main injects paths, manages the active `FolderSession` via `FolderController` (`src/main/folder-controller.ts`) and native File menu (`src/main/menu.ts`), and wires the core to IPC (returning `NO_FOLDER` when no folder is open).
-- **The contract lives in `src/shared/api.ts`:** each operation has a name (`accounts.list`, `transactions.create`, `settings.get`...), a zod input schema, an **English description** and a `destructive` flag. Input and output types are derived from it (`OpInput`, `OpOutput`).
-- The contract is meant to be reused by other channels (MCP server, CLI): just call the core's `invoke(db, name, input)`. Descriptions double as tool documentation, and `destructive` marks operations that need confirmation.
+- **`src/core/` is the core: Node only, and it never imports `electron`** (a test enforces this). It contains the database (`db/`), data folder lifecycle (`folder/`), MCP server (`mcp/`), CLI (`cli.ts`), agent lock (`agent-lock.ts`), `services/`, `handlers`, `invoke` and `watch`. Main injects paths, manages the active `FolderSession` via `FolderController` (`src/main/folder-controller.ts`) and native File menu (`src/main/menu.ts`), and wires the core to IPC (returning `NO_FOLDER` when no folder is open).
+- **The contract lives in `src/shared/api.ts`:** each operation has a name (`accounts.list`, `transactions.create`, `settings.get`...), a zod input schema, an **English description**, a `readOnly` flag and a `destructive` flag. Input and output types are derived from it (`OpInput`, `OpOutput`).
+- **Headless MCP and CLI channels:** `src/main/mode.ts` (`parseMode`) inspects `process.argv` at startup for `--mcp` or `--cli` (with optional `--db <path>`). In headless mode, `src/main/index.ts` redirects `console.log` to `stderr`, hides the macOS dock icon, skips creating windows/IPC/watchers/auto-backup, and delegates to `src/main/headless.ts` (`runHeadless`):
+  - **MCP (`--mcp`):** `src/core/mcp/` (`createMcpServer`, `tools.ts`, `instructions.ts`) exposes every contract operation over `StdioServerTransport`, mapping descriptions, JSON Schemas, `readOnlyHint` and `destructiveHint` directly from `src/shared/api.ts`.
+  - **CLI (`--cli`):** `src/core/cli.ts` (`runCli`) runs a single operation (`<op> [json]`) or `--list` through `invoke(db, name, input, ctx)` and prints one JSON line to `stdout`.
+  - **Agent locks (`src/core/agent-lock.ts`):** while a headless process is open, `acquireAgentLock(dbPath)` writes `<dbPath>.agents/<pid>.lock` (removed on clean exit or `SIGTERM`/`SIGINT`). `BackupController.restore` checks `liveAgentLocks` (pruning stale PIDs) and refuses to restore while an AI client is connected.
 - `invoke` always returns a `Result` (`{ ok: true, data }` or `{ ok: false, error }`); nothing is thrown across IPC. See section 8 for the error shape.
 - **External-write detection:** `watch` polls `PRAGMA data_version` every second; the value only changes when **another connection** writes to the same file. Main then sends `data:changed` and notifies `FolderSession`, so the renderer invalidates the TanStack Query cache and a write made by a CLI or MCP shows up and gets published without a restart.
 - **The renderer never touches the database.** `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`. The preload is therefore **bundled into a single file** by electron-vite (`externalizeDeps: false`), since a sandboxed preload cannot `require` arbitrary modules.
@@ -127,9 +130,10 @@ src/
     folder/    create.ts, open.ts, publish.ts, session.ts, manifest.ts,
                recent.ts, machine.ts, state.ts, snapshot.ts, import-legacy.ts,
                fsutil.ts, constants.ts, types.ts
+    mcp/       server.ts, tools.ts, instructions.ts
     services/  accounts, categories, transactions, summary, settings, backup
-    context.ts, handlers.ts, invoke.ts, watch.ts, i18n.ts
-  main/        index.ts, ipc.ts, paths.ts, folder-controller.ts, backup.ts, menu.ts, i18n.ts, theme.ts
+    agent-lock.ts, cli.ts, context.ts, handlers.ts, invoke.ts, watch.ts, i18n.ts
+  main/        index.ts, mode.ts, headless.ts, ipc.ts, paths.ts, folder-controller.ts, backup.ts, menu.ts, i18n.ts, theme.ts
   preload/     index.ts, index.d.ts
   renderer/    index.html
     src/       main.tsx, App.tsx, routes/ (start, welcome, settings, accounts,

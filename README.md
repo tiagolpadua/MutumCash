@@ -6,13 +6,13 @@ A personal finance desktop app that runs **100% locally**, available in **Englis
 
 ## Status
 
-**Stage 2 of 3 complete:** foundation, accounts and transactions, plus backup and restore.
+**Stage 3 of 3 complete:** foundation, accounts and transactions, backup and restore, and local AI access via MCP (stdio) and CLI.
 
 | Stage | Scope                                                                             | Status  |
 | ----- | --------------------------------------------------------------------------------- | ------- |
 | 1     | Foundation, accounts, transactions (income/expense), balances and monthly summary | ✅ Done |
 | 2     | Backup and restore (`.zip` with a consistent copy of the database)                | ✅ Done |
-| 3     | Operating the app through AI: MCP server (stdio and local HTTP) and CLI           | Planned |
+| 3     | Operating the app through AI: MCP server (stdio) and CLI                          | ✅ Done |
 
 Credit cards, statements, installments, recurrence, transfers, budgets and tags already have tables in the schema, but no screens or rules yet.
 
@@ -44,7 +44,7 @@ Credit cards, statements, installments, recurrence, transfers, budgets and tags 
 renderer (React)  ──window.api──▶  preload  ──IPC──▶  main  ──▶  core (plain Node)  ──▶  SQLite
 ```
 
-- **`src/core/`** is the core: database, services with the business rules, `handlers` and `invoke`. It never imports `electron`, so that the UI, the future MCP server and the CLI are just different channels to the same operations.
+- **`src/core/`** is the core: database, services with the business rules, `handlers`, `invoke`, MCP server (`mcp/`) and CLI (`cli.ts`). It never imports `electron`, so that the UI, the MCP server and the CLI are just different channels to the same operations.
 - **`src/shared/api.ts`** is the contract: each operation has an English description, a zod input schema and a destructive flag.
 - The renderer runs with `contextIsolation`, `sandbox` and without `nodeIntegration`, and only sees the operations in the contract.
 - Money is always an **integer number of minor units** (cents for most currencies); balances are always computed with `SUM` in SQL, never stored.
@@ -57,8 +57,8 @@ Details and rationale in [ARCHITECTURE.md](docs/ARCHITECTURE.md); how to contrib
 src/
   shared/     contract (api.ts), zod schemas, money, dates, errors, i18n + locales/  (no Node, no Electron)
   core/       db/ (schema, client, seed, legacy), folder/ (open, publish, session, manifest, recent),
-              services/, handlers.ts, invoke.ts, watch.ts
-  main/       window, paths, menu, folder controller, theme and IPC registration
+              mcp/ (server, tools, instructions), services/, agent-lock.ts, cli.ts, handlers.ts, invoke.ts, watch.ts
+  main/       window, headless modes (mode.ts, headless.ts), paths, menu, folder controller, backup, theme and IPC registration
   preload/    exposes window.api (invoke, onDataChanged, folder, theme)
   renderer/   React app: routes/, components/ (ui/ = shadcn), lib/, stores/, hooks/
 drizzle/      generated SQL migrations (versioned)
@@ -107,6 +107,54 @@ npm run dev
 **To change the schema:** edit `src/core/db/schema.ts`, run `npm run db:generate` and commit the generated SQL in `drizzle/`. Do not edit migrations that have already been released.
 
 - **Backups:** stored per data folder under `<backupDir>/<folderId>/` (defaulting to `userData/backups`), separate from the synced data folder. Manage automatic backups, export manual `.zip` backups, or restore directly in **Settings → Backup**.
+
+## Use with local AI
+
+MutumCash ships with a built-in **MCP server (`--mcp`)** over stdio and a **CLI (`--cli`)** backed by the same operation contract as the desktop UI. When an AI client writes to the database while the app is open, the UI refreshes automatically within ~1 second.
+
+### Claude Code
+
+Register the installed app on macOS:
+
+```bash
+claude mcp add mutumcash -- /Applications/MutumCash.app/Contents/MacOS/MutumCash --mcp
+```
+
+Executable paths on other platforms:
+
+- **Windows:** `%LOCALAPPDATA%\Programs\MutumCash\mutumcash.exe`
+- **Linux:** your `.AppImage` path (or `/usr/bin/mutumcash` / `/opt/MutumCash/mutumcash` for `.deb`/`.rpm` installs)
+
+### Other MCP clients (generic JSON config)
+
+```json
+{
+  "command": "<executable>",
+  "args": ["--mcp"]
+}
+```
+
+Pass `--db <path>` in `args` to target a specific SQLite file instead of the most recently opened data folder's working database.
+
+### CLI
+
+List every available operation or invoke one with JSON arguments:
+
+```bash
+/Applications/MutumCash.app/Contents/MacOS/MutumCash --cli --list
+/Applications/MutumCash.app/Contents/MacOS/MutumCash --cli summary.month '{"month":"2026-12"}'
+```
+
+> **Note:** Restoring a backup in the desktop app is blocked while an AI client (`--mcp` or `--cli`) is connected to the same database. Close or disconnect the AI client before restoring.
+
+### Development
+
+Build the app first and point your MCP client directly at the Electron binary (there is intentionally no `npm run mcp:dev` script, because `npm run` prints its own header to `stdout` and would corrupt the MCP stdio protocol):
+
+```bash
+npm run build
+claude mcp add mutumcash-dev -- <repo>/node_modules/.bin/electron <repo> --mcp --db <repo>/.dev-data/mcp.db
+```
 
 ## Tests
 

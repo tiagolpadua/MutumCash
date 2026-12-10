@@ -153,3 +153,6 @@ out/
 
 # Feature worktrees (see AGENTS.md)
 .worktrees/
+
+# Local development database for MCP/CLI testing
+.dev-data/
