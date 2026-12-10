@@ -7,7 +7,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import type { HandlerContext } from '@core/context';
 import type { Db } from '@core/db/client';
 import { createMcpServer } from '@core/mcp/server';
-import { opFromTool, toolName } from '@core/mcp/tools';
+import { callTool, opFromTool, toolName } from '@core/mcp/tools';
 import { api, type OpName } from '@shared/api';
 import { createEmptyDb, createTestDb } from '../helpers/db';
 
@@ -210,6 +210,14 @@ describe('MCP server', () => {
     });
     expect(listed.isError).toBeFalsy();
     expect(listed.structuredContent).toEqual({ result: [] });
+  });
+
+  test('rejects dotted internal operation names in callTool', () => {
+    const res = callTool(createTestDb(), 'accounts.list', {});
+    expect(res.isError).toBe(true);
+    expect(res.structuredContent).toMatchObject({
+      error: { key: 'errors.unknownOperation' },
+    });
   });
 
   test('passes HandlerContext from getContext to backup_list', async () => {

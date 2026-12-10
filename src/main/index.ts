@@ -222,7 +222,7 @@ if (mode.kind !== 'app') {
     .then(async () => {
       let targetDbPath: string;
       let folder: BackupFolderRef;
-      if (mode.db) {
+      if (mode.db !== undefined) {
         targetDbPath = mode.db;
         folder = {
           id: 'cli',

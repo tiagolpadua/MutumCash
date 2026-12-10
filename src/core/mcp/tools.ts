@@ -49,7 +49,7 @@ export function callTool(
   ctx?: HandlerContext,
 ): CallToolResult {
   const op = opFromTool(tool);
-  const result = invoke(db, op ?? tool, args ?? {}, ctx);
+  const result = invoke(db, op ?? '', args ?? {}, ctx);
   if (result.ok) {
     const { data } = result;
     return {

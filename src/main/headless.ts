@@ -18,6 +18,79 @@ export interface HeadlessDeps {
   stderr: (msg: string) => void;
 }
 
+function writeAndFlush(stream: Writable, chunk: string): Promise<void> {
+  if (stream.destroyed || !stream.writable) {
+    return Promise.resolve();
+  }
+
+  return new Promise<void>((resolve) => {
+    let settled = false;
+    let writeDone = false;
+    let needDrain = false;
+    let drained = false;
+    let inWrite = true;
+
+    const done = (): void => {
+      if (settled) return;
+      settled = true;
+      stream.off('drain', onDrain);
+      stream.off('error', done);
+      stream.off('close', done);
+      resolve();
+    };
+
+    const checkDone = (): void => {
+      if (writeDone && (!needDrain || drained)) {
+        done();
+      }
+    };
+
+    const onDrain = (): void => {
+      drained = true;
+      checkDone();
+    };
+
+    stream.once('error', done);
+    stream.once('close', done);
+
+    const ok = stream.write(chunk, () => {
+      writeDone = true;
+      if (!inWrite) {
+        checkDone();
+      }
+    });
+    inWrite = false;
+    needDrain = !ok;
+
+    if (needDrain && !settled) {
+      stream.once('drain', onDrain);
+      if (!stream.writableNeedDrain) {
+        drained = true;
+      }
+    }
+    checkDone();
+  });
+}
+
+function drainStdout(stream: Writable): Promise<void> {
+  if (stream.destroyed || !stream.writable || !stream.writableNeedDrain) {
+    return Promise.resolve();
+  }
+
+  return new Promise<void>((resolve) => {
+    const done = (): void => {
+      stream.off('drain', done);
+      stream.off('error', done);
+      stream.off('close', done);
+      resolve();
+    };
+
+    stream.once('drain', done);
+    stream.once('error', done);
+    stream.once('close', done);
+  });
+}
+
 /**
  * Runs MutumCash in headless `--cli` or `--mcp` mode, managing the SQLite
  * connection and agent lock lifecycle, and resolves with the process exit code.
@@ -56,14 +129,19 @@ export async function runHeadless(
 
   if (mode.kind === 'cli') {
     try {
-      return runCli(
+      const lines: string[] = [];
+      const code = runCli(
         db,
         mode.args,
         (line) => {
-          deps.stdout.write(`${line}\n`);
+          lines.push(line);
         },
         deps.context?.(),
       );
+      if (lines.length > 0) {
+        await writeAndFlush(deps.stdout, `${lines.join('\n')}\n`);
+      }
+      return code;
     } finally {
       cleanup();
     }
@@ -90,6 +168,7 @@ export async function runHeadless(
       void server
         .close()
         .catch(() => {})
+        .then(() => drainStdout(deps.stdout))
         .finally(() => {
           cleanup();
           resolve(0);

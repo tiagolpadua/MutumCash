@@ -16,7 +16,7 @@ A personal finance desktop app that runs **100% locally**, available in **Englis
 
 Credit cards, statements, installments, recurrence, transfers, budgets and tags already have tables in the schema, but no screens or rules yet.
 
-## Features (stages 1–2)
+## Features (stages 1–3)
 
 - **Overview:** the month's income, expenses and net result; current balance and projected end-of-month balance; balance per account; recent transactions.
 - **Accounts:** create, edit, archive and delete (only when they have no transactions). A negative initial balance is allowed.
@@ -153,6 +153,7 @@ Build the app first and point your MCP client directly at the Electron binary (t
 
 ```bash
 npm run build
+mkdir -p .dev-data
 claude mcp add mutumcash-dev -- <repo>/node_modules/.bin/electron <repo> --mcp --db <repo>/.dev-data/mcp.db
 ```
 

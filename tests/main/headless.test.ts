@@ -2,16 +2,17 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PassThrough } from 'node:stream';
-import { afterEach, describe, expect, test } from 'vitest';
+import { PassThrough, Writable } from 'node:stream';
+import Database from 'better-sqlite3';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { liveAgentLocks } from '@core/agent-lock';
-import { openDb } from '@core/db/client';
 import { handlerContextFromConfig } from '../../src/main/backup';
 import { runHeadless } from '../../src/main/headless';
 
 const tempDirs: string[] = [];
 
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const dir of tempDirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -66,6 +67,49 @@ describe('runHeadless', () => {
       data: { name: 'Checking', type: 'checking' },
     });
     expect(locksDuringWrite).toContain(process.pid);
+    expect(liveAgentLocks(dbPath)).toEqual([]);
+  });
+
+  test('cli mode awaits backpressured stdout flush before resolving', async () => {
+    const dir = await makeTempDir();
+    const dbPath = join(dir, 'backpressure.db');
+    const stdin = new PassThrough();
+    const stderrLines: string[] = [];
+    const chunks: string[] = [];
+    let writeCompleted = false;
+
+    const stdout = new Writable({
+      highWaterMark: 16,
+      write(chunk: Buffer | string, _encoding, callback) {
+        setTimeout(() => {
+          chunks.push(
+            typeof chunk === 'string' ? chunk : chunk.toString('utf8'),
+          );
+          writeCompleted = true;
+          callback();
+        }, 25);
+      },
+    });
+
+    const code = await runHeadless(
+      { kind: 'cli', args: ['--list'] },
+      {
+        dbPath,
+        migrationsPath: 'drizzle',
+        stdin,
+        stdout,
+        stderr: (msg) => stderrLines.push(msg),
+      },
+    );
+
+    expect(code).toBe(0);
+    expect(stderrLines).toEqual([]);
+    expect(writeCompleted).toBe(true);
+    const parsed = JSON.parse(chunks.join('').trim()) as Array<{
+      name: string;
+    }>;
+    expect(Array.isArray(parsed)).toBe(true);
+    expect(parsed.some((op) => op.name === 'accounts.list')).toBe(true);
     expect(liveAgentLocks(dbPath)).toEqual([]);
   });
 
@@ -125,6 +169,7 @@ describe('runHeadless', () => {
     const stdin = new PassThrough();
     const stdout = new PassThrough();
     const stderrLines: string[] = [];
+    const closeSpy = vi.spyOn(Database.prototype, 'close');
 
     const messages: Record<string, unknown>[] = [];
     let buffer = '';
@@ -201,16 +246,15 @@ describe('runHeadless', () => {
       listResp?.result?.tools?.some((t) => t.name === 'accounts_list'),
     ).toBe(true);
 
+    expect(closeSpy).not.toHaveBeenCalled();
+
     stdin.end();
     const code = await runPromise;
 
     expect(code).toBe(0);
     expect(stderrLines).toEqual([]);
     expect(liveAgentLocks(dbPath)).toEqual([]);
-
-    // Verify DB was closed cleanly by reopening it and removing cleanly.
-    const reopened = openDb(dbPath, 'drizzle');
-    reopened.$client.close();
+    expect(closeSpy).toHaveBeenCalledTimes(1);
   });
 });
 
