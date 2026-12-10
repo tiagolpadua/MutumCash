@@ -4,6 +4,7 @@ import type { HandlerContext } from '@core/context';
 import type { Db } from '@core/db/client';
 import { invoke } from '@core/invoke';
 import { api, type OpName } from '@shared/api';
+import { AppError, type Result } from '@shared/errors';
 
 export function toolName(op: OpName): string {
   return op.replaceAll('.', '_');
@@ -42,6 +43,21 @@ export function listTools(): Tool[] {
   });
 }
 
+function unknownTool(tool: string): Result<never> {
+  const err = new AppError('VALIDATION', 'errors.unknownOperation', {
+    name: tool,
+  });
+  return {
+    ok: false,
+    error: {
+      code: err.code,
+      key: err.key,
+      params: err.params,
+      message: err.message,
+    },
+  };
+}
+
 export function callTool(
   db: Db,
   tool: string,
@@ -49,7 +65,8 @@ export function callTool(
   ctx?: HandlerContext,
 ): CallToolResult {
   const op = opFromTool(tool);
-  const result = invoke(db, op ?? '', args ?? {}, ctx);
+  const result: Result<unknown> =
+    op === undefined ? unknownTool(tool) : invoke(db, op, args ?? {}, ctx);
   if (result.ok) {
     const { data } = result;
     return {

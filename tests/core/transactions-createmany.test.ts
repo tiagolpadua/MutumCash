@@ -246,4 +246,63 @@ describe('transactions.createMany', () => {
       behavior: 'immediate',
     });
   });
+
+  test.each([false, true])(
+    'business-rule errors name the failing item index (dryRun=%s)',
+    (dryRun) => {
+      const a = acc();
+      const archived = acc('Old');
+      setAccountArchived(db, { id: archived.id, archived: true });
+      const income = cat('income', 'Salary');
+
+      const archivedRes = invoke(db, 'transactions.createMany', {
+        items: [txItem(a.id), txItem(archived.id, { amountMinor: 7 })],
+        dryRun,
+      });
+      expect(archivedRes).toMatchObject({
+        ok: false,
+        error: {
+          code: 'VALIDATION',
+          key: 'errors.accountArchived',
+          params: { index: 1, field: 'items.1.accountId' },
+        },
+      });
+
+      const missingRes = invoke(db, 'transactions.createMany', {
+        items: [txItem(999_999)],
+        dryRun,
+      });
+      expect(missingRes).toMatchObject({
+        ok: false,
+        error: {
+          code: 'NOT_FOUND',
+          key: 'errors.accountNotFound',
+          params: { index: 0, field: 'items.0.accountId' },
+        },
+      });
+
+      const kindRes = invoke(db, 'transactions.createMany', {
+        items: [
+          txItem(a.id),
+          txItem(a.id, { amountMinor: 2 }),
+          txItem(a.id, { amountMinor: 3, categoryId: income.id }),
+        ],
+        dryRun,
+      });
+      expect(kindRes).toMatchObject({
+        ok: false,
+        error: {
+          code: 'VALIDATION',
+          key: 'errors.categoryKindMismatch',
+          params: { index: 2, field: 'items.2.categoryId' },
+        },
+      });
+      expect(kindRes).toMatchObject({
+        error: {
+          message: 'The category does not match the transaction type',
+        },
+      });
+      expect(allTransactions()).toEqual([]);
+    },
+  );
 });

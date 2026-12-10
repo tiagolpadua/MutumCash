@@ -212,6 +212,30 @@ describe('MCP server', () => {
     expect(listed.structuredContent).toEqual({ result: [] });
   });
 
+  test('unknown tool errors name the tool that was called', () => {
+    const res = callTool(createTestDb(), 'foo_bar', {});
+    expect(res.isError).toBe(true);
+    expect(res.structuredContent).toMatchObject({
+      error: {
+        code: 'VALIDATION',
+        key: 'errors.unknownOperation',
+        params: { name: 'foo_bar' },
+        message: 'Unknown operation: foo_bar',
+      },
+    });
+    expect(res.content).toEqual([
+      {
+        type: 'text',
+        text: 'VALIDATION (errors.unknownOperation): Unknown operation: foo_bar',
+      },
+    ]);
+
+    const dotted = callTool(createTestDb(), 'accounts.list', {});
+    expect(dotted.structuredContent).toMatchObject({
+      error: { params: { name: 'accounts.list' } },
+    });
+  });
+
   test('rejects dotted internal operation names in callTool', () => {
     const res = callTool(createTestDb(), 'accounts.list', {});
     expect(res.isError).toBe(true);

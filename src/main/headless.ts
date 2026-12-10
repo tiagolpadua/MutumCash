@@ -1,17 +1,18 @@
 import { existsSync } from 'node:fs';
+import { dirname } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { acquireAgentLock } from '@core/agent-lock';
 import { runCli } from '@core/cli';
 import type { HandlerContext } from '@core/context';
 import { openDb, type Db } from '@core/db/client';
+import { BEFORE_RESTORE_SUFFIX } from '@core/folder/constants';
 import { createMcpServer } from '@core/mcp/server';
 import type { Mode } from './mode';
 
 export interface HeadlessDeps {
   dbPath: string;
   migrationsPath: string;
-  pendingRestoreFile?: string;
   context?: () => HandlerContext;
   stdin: Readable;
   stdout: Writable;
@@ -91,6 +92,26 @@ function drainStdout(stream: Writable): Promise<void> {
   });
 }
 
+export const RESTORE_IN_PROGRESS_MESSAGE =
+  'A restore of this data is in progress or was interrupted. Open MutumCash to finish it, then try again.';
+
+function restoreInProgress(dbPath: string): boolean {
+  return existsSync(`${dbPath}${BEFORE_RESTORE_SUFFIX}`);
+}
+
+/**
+ * Routes the console methods that write to stdout (`log`, `info`, `debug`) to
+ * `console.error`, keeping stdout clean for the MCP/CLI protocols.
+ */
+export function redirectConsoleToStderr(target: Console = console): void {
+  // oxlint-disable-next-line no-console -- keep stdout clean for MCP/CLI protocols
+  target.log = target.error;
+  // oxlint-disable-next-line no-console -- keep stdout clean for MCP/CLI protocols
+  target.info = target.error;
+  // oxlint-disable-next-line no-console -- keep stdout clean for MCP/CLI protocols
+  target.debug = target.error;
+}
+
 /**
  * Runs MutumCash in headless `--cli` or `--mcp` mode, managing the SQLite
  * connection and agent lock lifecycle, and resolves with the process exit code.
@@ -99,10 +120,30 @@ export async function runHeadless(
   mode: Exclude<Mode, { kind: 'app' }>,
   deps: HeadlessDeps,
 ): Promise<number> {
-  if (deps.pendingRestoreFile && existsSync(deps.pendingRestoreFile)) {
-    deps.stderr(
-      'A restore is waiting for MutumCash to be reopened; open the app first.',
-    );
+  if (restoreInProgress(deps.dbPath)) {
+    deps.stderr(RESTORE_IN_PROGRESS_MESSAGE);
+    return 1;
+  }
+
+  const dir = dirname(deps.dbPath);
+  if (!existsSync(dir)) {
+    deps.stderr(`Directory does not exist: ${dir}`);
+    return 1;
+  }
+
+  // Take the agent lock before touching the database so a restore started in
+  // the app sees this process in its live-agent check.
+  const release = acquireAgentLock(deps.dbPath);
+  process.once('exit', release);
+  const releaseLock = (): void => {
+    release();
+    process.off('exit', release);
+  };
+
+  // A restore may have begun between the first check and taking the lock.
+  if (restoreInProgress(deps.dbPath)) {
+    releaseLock();
+    deps.stderr(RESTORE_IN_PROGRESS_MESSAGE);
     return 1;
   }
 
@@ -110,12 +151,10 @@ export async function runHeadless(
   try {
     db = openDb(deps.dbPath, deps.migrationsPath);
   } catch (err) {
+    releaseLock();
     deps.stderr(err instanceof Error ? err.message : String(err));
     return 1;
   }
-
-  const release = acquireAgentLock(deps.dbPath);
-  process.once('exit', release);
 
   const cleanup = (): void => {
     try {
@@ -123,8 +162,7 @@ export async function runHeadless(
     } catch {
       // best-effort DB close during teardown
     }
-    release();
-    process.off('exit', release);
+    releaseLock();
   };
 
   if (mode.kind === 'cli') {

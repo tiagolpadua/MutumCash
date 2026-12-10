@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Db } from '@core/db/client';
 import { invoke } from '@core/invoke';
 import { createAccount, setAccountArchived } from '@core/services/accounts';
@@ -316,5 +316,59 @@ describe('transactions.search', () => {
       accountArchived: true,
       categoryName: 'Alimentação',
     });
+  });
+});
+
+describe('transactions.search: Unicode and consistency', () => {
+  test('text is case-insensitive for non-ASCII letters in both directions', () => {
+    const a = acc();
+    const upperDesc = insertTx(db, {
+      accountId: a.id,
+      kind: 'expense',
+      amountMinor: 100,
+      date: '2026-06-01',
+      description: 'CONTA DE ÁGUA',
+    });
+    const lowerNotes = insertTx(db, {
+      accountId: a.id,
+      kind: 'expense',
+      amountMinor: 200,
+      date: '2026-06-02',
+      description: 'Boleto',
+      notes: 'água e esgoto',
+    });
+    const cafe = insertTx(db, {
+      accountId: a.id,
+      kind: 'expense',
+      amountMinor: 300,
+      date: '2026-06-03',
+      description: 'café da manhã',
+    });
+
+    const lower = searchOk({ text: 'água' });
+    expect(lower.total).toBe(2);
+    expect(lower.items.map((r) => r.id)).toEqual([lowerNotes, upperDesc]);
+
+    const upper = searchOk({ text: 'ÁGUA' });
+    expect(upper.total).toBe(2);
+    expect(upper.items.map((r) => r.id)).toEqual([lowerNotes, upperDesc]);
+
+    const mixed = searchOk({ text: 'CAFÉ DA MANHÃ' });
+    expect(mixed.items.map((r) => r.id)).toEqual([cafe]);
+  });
+
+  test('count and page are read inside one transaction', () => {
+    const a = acc();
+    insertTx(db, {
+      accountId: a.id,
+      kind: 'expense',
+      amountMinor: 100,
+      date: '2026-06-01',
+    });
+    const spy = vi.spyOn(db, 'transaction');
+
+    const data = searchOk({});
+    expect(data.total).toBe(1);
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 });

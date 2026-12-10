@@ -6,8 +6,13 @@ import { PassThrough, Writable } from 'node:stream';
 import Database from 'better-sqlite3';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { liveAgentLocks } from '@core/agent-lock';
+import { BEFORE_RESTORE_SUFFIX } from '@core/folder/constants';
 import { handlerContextFromConfig } from '../../src/main/backup';
-import { runHeadless } from '../../src/main/headless';
+import {
+  redirectConsoleToStderr,
+  RESTORE_IN_PROGRESS_MESSAGE,
+  runHeadless,
+} from '../../src/main/headless';
 
 const tempDirs: string[] = [];
 
@@ -113,11 +118,10 @@ describe('runHeadless', () => {
     expect(liveAgentLocks(dbPath)).toEqual([]);
   });
 
-  test('refuses to start when pendingRestoreFile exists without creating db', async () => {
+  test('refuses to start while a restore is pending, without creating db or lock', async () => {
     const dir = await makeTempDir();
-    const dbPath = join(dir, 'should-not-exist.db');
-    const pendingRestoreFile = join(dir, 'pending.json');
-    writeFileSync(pendingRestoreFile, '{}', 'utf8');
+    const dbPath = join(dir, 'work.db');
+    writeFileSync(`${dbPath}${BEFORE_RESTORE_SUFFIX}`, '', 'utf8');
 
     const stdin = new PassThrough();
     const stdout = new PassThrough();
@@ -128,7 +132,6 @@ describe('runHeadless', () => {
       {
         dbPath,
         migrationsPath: 'drizzle',
-        pendingRestoreFile,
         stdin,
         stdout,
         stderr: (msg) => stderrLines.push(msg),
@@ -136,8 +139,60 @@ describe('runHeadless', () => {
     );
 
     expect(code).toBe(1);
-    expect(stderrLines.join('\n').toLowerCase()).toContain('restore');
+    expect(stderrLines).toEqual([RESTORE_IN_PROGRESS_MESSAGE]);
     expect(existsSync(dbPath)).toBe(false);
+    expect(existsSync(`${dbPath}.agents`)).toBe(false);
+  });
+
+  test('holds the agent lock before opening the database', async () => {
+    const dir = await makeTempDir();
+    const dbPath = join(dir, 'order.db');
+    let locksAtOpen: number[] | null = null;
+    const original = Database.prototype.pragma;
+    vi.spyOn(Database.prototype, 'pragma').mockImplementation(function (
+      this: Database.Database,
+      ...args: Parameters<Database.Database['pragma']>
+    ) {
+      locksAtOpen ??= liveAgentLocks(dbPath);
+      return original.apply(this, args);
+    });
+
+    const code = await runHeadless(
+      { kind: 'cli', args: ['--list'] },
+      {
+        dbPath,
+        migrationsPath: 'drizzle',
+        stdin: new PassThrough(),
+        stdout: new PassThrough(),
+        stderr: () => {},
+      },
+    );
+
+    expect(code).toBe(0);
+    expect(locksAtOpen).toContain(process.pid);
+    expect(liveAgentLocks(dbPath)).toEqual([]);
+  });
+
+  test('releases the agent lock when the database cannot be opened', async () => {
+    const dir = await makeTempDir();
+    const dbPath = join(dir, 'broken.db');
+    writeFileSync(dbPath, 'this is not a sqlite database at all', 'utf8');
+    const stderrLines: string[] = [];
+
+    const code = await runHeadless(
+      { kind: 'cli', args: ['--list'] },
+      {
+        dbPath,
+        migrationsPath: 'drizzle',
+        stdin: new PassThrough(),
+        stdout: new PassThrough(),
+        stderr: (msg) => stderrLines.push(msg),
+      },
+    );
+
+    expect(code).toBe(1);
+    expect(stderrLines.length).toBeGreaterThan(0);
+    expect(liveAgentLocks(dbPath)).toEqual([]);
   });
 
   test('returns 1 and writes error to stderr when dbPath directory does not exist', async () => {
@@ -161,6 +216,7 @@ describe('runHeadless', () => {
     expect(code).toBe(1);
     expect(stderrLines.length).toBeGreaterThan(0);
     expect(stderrLines[0]!.length).toBeGreaterThan(0);
+    expect(existsSync(join(dir, 'nonexistent-subdir'))).toBe(false);
   });
 
   test('mcp mode serves initialize and tools/list over stdio and cleans up on stdin end', async () => {
@@ -255,6 +311,25 @@ describe('runHeadless', () => {
     expect(stderrLines).toEqual([]);
     expect(liveAgentLocks(dbPath)).toEqual([]);
     expect(closeSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('redirectConsoleToStderr', () => {
+  test('routes log, info and debug to console.error', () => {
+    const error = vi.fn<(...args: unknown[]) => void>();
+    const target = {
+      log: vi.fn<(...args: unknown[]) => void>(),
+      info: vi.fn<(...args: unknown[]) => void>(),
+      debug: vi.fn<(...args: unknown[]) => void>(),
+      error,
+    } as unknown as Console;
+
+    redirectConsoleToStderr(target);
+    target.log('a');
+    target.info('b');
+    target.debug('c');
+
+    expect(error.mock.calls).toEqual([['a'], ['b'], ['c']]);
   });
 });
 

@@ -8,16 +8,12 @@ import {
   shell,
 } from 'electron';
 import os from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { electronApp, is, optimizer } from '@electron-toolkit/utils';
 import { liveAgentLocks } from '@core/agent-lock';
-import type { BackupFolderRef } from '@core/backup/create';
-import { DB_FILE } from '@core/folder/constants';
 import { loadMachine } from '@core/folder/machine';
 import type { Answers, Ask, Question } from '@core/folder/open';
-import { readRecents } from '@core/folder/recent';
 import { latestMigration } from '@core/folder/snapshot';
-import { cacheDirFor } from '@core/folder/state';
 import { invokeTyped } from '@core/invoke';
 import type { FolderState } from '@shared/folder';
 import { matchLanguage } from '@shared/i18n';
@@ -34,7 +30,8 @@ import {
   FolderController,
   registerFolderIpc,
 } from './folder-controller';
-import { runHeadless } from './headless';
+import { redirectConsoleToStderr, runHeadless } from './headless';
+import { resolveHeadlessTarget } from './headless-db';
 import { createMainI18n, type MainI18n } from './i18n';
 import { DATA_CHANGED_CHANNEL, registerIpc } from './ipc';
 import { buildMenuTemplate, type MenuActions } from './menu';
@@ -211,8 +208,7 @@ function createWindow(): void {
 }
 
 if (mode.kind !== 'app') {
-  // oxlint-disable-next-line no-console -- keep stdout clean for MCP/CLI protocols
-  console.log = console.error;
+  redirectConsoleToStderr();
   app.dock?.hide();
   process.on('SIGTERM', () => app.exit(0));
   process.on('SIGINT', () => app.exit(0));
@@ -220,28 +216,16 @@ if (mode.kind !== 'app') {
   app
     .whenReady()
     .then(async () => {
-      let targetDbPath: string;
-      let folder: BackupFolderRef;
-      if (mode.db !== undefined) {
-        targetDbPath = mode.db;
-        folder = {
-          id: 'cli',
-          name: basename(mode.db, '.db') || 'MutumCash',
-        };
-      } else {
-        const recents = await readRecents(userDataPath());
-        const recent = recents[0];
-        if (recent) {
-          targetDbPath = join(
-            cacheDirFor(userDataPath(), recent.folderId),
-            'work.db',
-          );
-          folder = { id: recent.folderId, name: recent.name };
-        } else {
-          targetDbPath = join(userDataPath(), DB_FILE);
-          folder = { id: 'default', name: 'MutumCash' };
-        }
+      const target = await resolveHeadlessTarget({
+        db: mode.db,
+        userData: userDataPath(),
+      });
+      if (!target.ok) {
+        process.stderr.write(`${target.message}\n`);
+        app.exit(1);
+        return;
       }
+      const { dbPath: targetDbPath, folder } = target;
 
       const context = () =>
         handlerContextFromConfig({

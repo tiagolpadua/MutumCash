@@ -10,7 +10,7 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
-import type { Db } from '../db/client';
+import { UNICODE_LOWER, type Db } from '../db/client';
 import { accounts, categories, transactions } from '../db/schema';
 import { AppError } from '@shared/errors';
 import { monthBounds } from '@shared/dates';
@@ -157,24 +157,28 @@ export function searchTransactions(
     const pattern = `%${escapeLike(input.text.toLowerCase())}%`;
     conditions.push(
       or(
-        sql`lower(${transactions.description}) LIKE ${pattern} ESCAPE '\\'`,
-        sql`lower(coalesce(${transactions.notes}, '')) LIKE ${pattern} ESCAPE '\\'`,
+        sql`${sql.raw(UNICODE_LOWER)}(${transactions.description}) LIKE ${pattern} ESCAPE '\\'`,
+        sql`${sql.raw(UNICODE_LOWER)}(coalesce(${transactions.notes}, '')) LIKE ${pattern} ESCAPE '\\'`,
       )!,
     );
   }
 
   const where = conditions.length > 0 ? and(...conditions) : undefined;
-  const totalRow = db
-    .select({ total: sql<number>`count(*)` })
-    .from(transactions)
-    .where(where)
-    .get();
-  const items = selectTransactionRows(db, where, {
-    limit: input.limit,
-    offset: input.offset,
+  // One read transaction so `total` and `items` come from the same snapshot.
+  // better-sqlite3 runs everything on one connection, so queries through `db`
+  // inside the callback are part of the transaction.
+  return db.transaction(() => {
+    const totalRow = db
+      .select({ total: sql<number>`count(*)` })
+      .from(transactions)
+      .where(where)
+      .get();
+    const items = selectTransactionRows(db, where, {
+      limit: input.limit,
+      offset: input.offset,
+    });
+    return { items, total: totalRow?.total ?? 0 };
   });
-
-  return { items, total: totalRow?.total ?? 0 };
 }
 
 function validateTransactionCreate(
@@ -213,7 +217,33 @@ export function createTransaction(
   db: Db,
   input: OpParsed<'transactions.create'>,
 ): Transaction {
-  return insertTransaction(db, input);
+  return db.transaction((tx) => insertTransaction(tx, input), {
+    behavior: 'immediate',
+  });
+}
+
+const ITEM_ERROR_FIELDS: Record<string, string> = {
+  'errors.accountNotFound': 'accountId',
+  'errors.accountArchived': 'accountId',
+  'errors.categoryNotFound': 'categoryId',
+  'errors.categoryKindMismatch': 'categoryId',
+};
+
+/** Runs `fn` for batch item `index`, tagging business-rule errors with it. */
+function forItem<T>(index: number, fn: () => T): T {
+  try {
+    return fn();
+  } catch (err) {
+    if (err instanceof AppError) {
+      const field = ITEM_ERROR_FIELDS[err.key];
+      throw new AppError(err.code, err.key, {
+        ...err.params,
+        index,
+        ...(field ? { field: `items.${index}.${field}` } : {}),
+      });
+    }
+    throw err;
+  }
 }
 
 function duplicateKey(item: OpParsed<'transactions.create'>): string {
@@ -274,16 +304,16 @@ export function createManyTransactions(
       }
 
       if (input.dryRun) {
-        for (const item of input.items) {
-          validateTransactionCreate(tx, item);
-        }
+        input.items.forEach((item, i) => {
+          forItem(i, () => validateTransactionCreate(tx, item));
+        });
         return { created: [], duplicates };
       }
 
       const created: Transaction[] = [];
-      for (const item of input.items) {
-        created.push(insertTransaction(tx, item));
-      }
+      input.items.forEach((item, i) => {
+        created.push(forItem(i, () => insertTransaction(tx, item)));
+      });
       return { created, duplicates };
     },
     { behavior: 'immediate' },

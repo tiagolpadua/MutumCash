@@ -176,6 +176,16 @@ describe('transactions', () => {
     expect(code(() => deleteTransaction(db, { id: t.id }))).toBe('NOT_FOUND');
   });
 
+  test('createTransaction validates and inserts inside an immediate transaction', () => {
+    const a = acc();
+    const spy = vi.spyOn(db, 'transaction');
+
+    createTransaction(db, base(a.id));
+    expect(spy).toHaveBeenCalledWith(expect.any(Function), {
+      behavior: 'immediate',
+    });
+  });
+
   test('updateTransaction, toggleTransactionPaid e deleteTransaction usam transação immediate', () => {
     const a = acc();
     const t = createTransaction(db, base(a.id));
