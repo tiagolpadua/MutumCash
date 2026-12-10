@@ -24,6 +24,7 @@ export function insertTx(
     paid?: boolean;
     description?: string;
     categoryId?: number | null;
+    notes?: string | null;
   },
 ): number {
   const row = db
@@ -36,6 +37,7 @@ export function insertTx(
       paid: p.paid ?? false,
       accountId: p.accountId,
       categoryId: p.categoryId ?? null,
+      notes: p.notes ?? null,
     })
     .returning({ id: transactions.id })
     .get();

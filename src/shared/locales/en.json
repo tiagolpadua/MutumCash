@@ -44,6 +44,7 @@
   "validation": {
     "invalidId": "Invalid identifier",
     "invalidDate": "Invalid date; use the format YYYY-MM-DD",
+    "rangeInverted": "The start date must be on or before the end date",
     "invalidMonth": "Invalid month; use the format YYYY-MM",
     "required": "This field cannot be empty",
     "tooLong": "Use at most {{max}} characters",

@@ -20,6 +20,7 @@ import {
   createTransaction,
   deleteTransaction,
   listTransactions,
+  searchTransactions,
   toggleTransactionPaid,
   updateTransaction,
 } from './services/transactions';
@@ -40,6 +41,7 @@ export const handlers: Handlers = {
   'accounts.delete': deleteAccount,
   'categories.list': listCategories,
   'transactions.list': listTransactions,
+  'transactions.search': searchTransactions,
   'transactions.create': createTransaction,
   'transactions.update': updateTransaction,
   'transactions.togglePaid': toggleTransactionPaid,

@@ -44,6 +44,7 @@
   "validation": {
     "invalidId": "Identificador inválido",
     "invalidDate": "Data inválida; use o formato AAAA-MM-DD",
+    "rangeInverted": "A data inicial deve ser igual ou anterior à data final",
     "invalidMonth": "Mês inválido; use o formato AAAA-MM",
     "required": "Este campo não pode ficar vazio",
     "tooLong": "Use no máximo {{max}} caracteres",

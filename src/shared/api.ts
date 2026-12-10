@@ -15,11 +15,13 @@ import {
 import {
   transactionCreateSchema,
   transactionKindSchema,
+  transactionSearchSchema,
   transactionUpdateSchema,
   type Category,
   type MonthSummary,
   type Transaction,
   type TransactionRow,
+  type TransactionSearchResult,
 } from './schemas/transaction';
 
 export interface OperationDef<I extends z.ZodType, O> {
@@ -101,6 +103,13 @@ export const api = {
       month: monthSchema.describe('month in the format YYYY-MM'),
       accountId: idSchema.optional().describe('filters by one account'),
     }),
+    readOnly: true,
+    destructive: false,
+  }),
+  'transactions.search': defineOp<TransactionSearchResult>()({
+    description:
+      'Searches transactions across any date range with optional filters (date bounds, account, category, kind, paid status, text in description or notes, and amount bounds), ordered newest first with pagination and total count. Amounts in minor units of the configured currency.',
+    input: transactionSearchSchema,
     readOnly: true,
     destructive: false,
   }),

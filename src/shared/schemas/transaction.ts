@@ -43,6 +43,62 @@ export const transactionUpdateSchema = z.object({
     .describe('notes; null clears the notes'),
 });
 
+export const transactionSearchSchema = z
+  .object({
+    from: isoDateSchema
+      .optional()
+      .describe('start date inclusive, format YYYY-MM-DD'),
+    to: isoDateSchema
+      .optional()
+      .describe('end date inclusive, format YYYY-MM-DD'),
+    accountId: idSchema.optional().describe('filters by one account'),
+    categoryId: idSchema
+      .nullable()
+      .optional()
+      .describe(
+        'filters by one category; null matches transactions without a category',
+      ),
+    kind: transactionKindSchema
+      .optional()
+      .describe('filters by income or expense'),
+    paid: z
+      .boolean({ error: 'validation.invalidField' })
+      .optional()
+      .describe('filters by paid (true) or pending (false)'),
+    text: nonEmptyText(200)
+      .optional()
+      .describe(
+        'case-insensitive substring match against description or notes',
+      ),
+    minMinor: amountMinorSchema
+      .optional()
+      .describe(
+        'minimum amount inclusive in minor units of the configured currency',
+      ),
+    maxMinor: amountMinorSchema
+      .optional()
+      .describe(
+        'maximum amount inclusive in minor units of the configured currency',
+      ),
+    limit: z
+      .number({ error: 'validation.invalidField' })
+      .int('validation.invalidField')
+      .min(1, 'validation.invalidField')
+      .max(1000, 'validation.invalidField')
+      .default(200)
+      .describe('maximum number of items to return (1 to 1000; default 200)'),
+    offset: z
+      .number({ error: 'validation.invalidField' })
+      .int('validation.invalidField')
+      .min(0, 'validation.invalidField')
+      .default(0)
+      .describe('number of items to skip for pagination (default 0)'),
+  })
+  .refine((v) => !v.from || !v.to || v.from <= v.to, {
+    message: 'validation.rangeInverted',
+    path: ['to'],
+  });
+
 export interface Transaction {
   id: number;
   kind: TransactionKind;
@@ -62,6 +118,11 @@ export interface TransactionRow extends Transaction {
   accountName: string | null;
   accountArchived: boolean;
   categoryName: string | null;
+}
+
+export interface TransactionSearchResult {
+  items: TransactionRow[];
+  total: number;
 }
 
 export interface Category {

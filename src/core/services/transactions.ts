@@ -1,10 +1,24 @@
-import { and, desc, eq, gte, lte, sql } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  isNull,
+  lte,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { accounts, categories, transactions } from '../db/schema';
 import { AppError } from '@shared/errors';
 import { monthBounds } from '@shared/dates';
 import type { OpParsed } from '@shared/api';
-import type { Transaction, TransactionRow } from '@shared/schemas/transaction';
+import type {
+  Transaction,
+  TransactionRow,
+  TransactionSearchResult,
+} from '@shared/schemas/transaction';
 import { getAccountOrThrow, nowIso } from './accounts';
 import { displayName, getCategoryOrThrow } from './categories';
 import { getSettings } from './settings';
@@ -49,20 +63,17 @@ function assertCategoryMatches(
   }
 }
 
-export function listTransactions(
+function escapeLike(term: string): string {
+  return term.replace(/[\\%_]/g, '\\$&');
+}
+
+function selectTransactionRows(
   db: Db,
-  input: { month: string; accountId?: number },
+  where: SQL | undefined,
+  paging?: { limit: number; offset: number },
 ): TransactionRow[] {
-  const { first, last } = monthBounds(input.month);
-  const conditions = [
-    gte(transactions.date, first),
-    lte(transactions.date, last),
-  ];
-  if (input.accountId !== undefined) {
-    conditions.push(eq(transactions.accountId, input.accountId));
-  }
   const language = getSettings(db)?.language;
-  return db
+  const query = db
     .select({
       ...txColumns,
       accountName: accounts.name,
@@ -75,19 +86,93 @@ export function listTransactions(
     .from(transactions)
     .leftJoin(accounts, eq(accounts.id, transactions.accountId))
     .leftJoin(categories, eq(categories.id, transactions.categoryId))
-    .where(and(...conditions))
-    .orderBy(desc(transactions.date), desc(transactions.id))
-    .all()
-    .map(({ categorySeedKey, ...row }) => {
-      if (row.categoryName !== null) {
-        row.categoryName = displayName(
-          language,
-          row.categoryName,
-          categorySeedKey,
-        );
-      }
-      return row;
-    });
+    .where(where)
+    .orderBy(desc(transactions.date), desc(transactions.id));
+
+  const rows = paging
+    ? query.limit(paging.limit).offset(paging.offset).all()
+    : query.all();
+
+  return rows.map(({ categorySeedKey, ...row }) => {
+    if (row.categoryName !== null) {
+      row.categoryName = displayName(
+        language,
+        row.categoryName,
+        categorySeedKey,
+      );
+    }
+    return row;
+  });
+}
+
+export function listTransactions(
+  db: Db,
+  input: { month: string; accountId?: number },
+): TransactionRow[] {
+  const { first, last } = monthBounds(input.month);
+  const conditions: SQL[] = [
+    gte(transactions.date, first),
+    lte(transactions.date, last),
+  ];
+  if (input.accountId !== undefined) {
+    conditions.push(eq(transactions.accountId, input.accountId));
+  }
+  return selectTransactionRows(db, and(...conditions));
+}
+
+export function searchTransactions(
+  db: Db,
+  input: OpParsed<'transactions.search'>,
+): TransactionSearchResult {
+  const conditions: SQL[] = [];
+  if (input.from !== undefined) {
+    conditions.push(gte(transactions.date, input.from));
+  }
+  if (input.to !== undefined) {
+    conditions.push(lte(transactions.date, input.to));
+  }
+  if (input.accountId !== undefined) {
+    conditions.push(eq(transactions.accountId, input.accountId));
+  }
+  if (input.categoryId === null) {
+    conditions.push(isNull(transactions.categoryId));
+  } else if (input.categoryId !== undefined) {
+    conditions.push(eq(transactions.categoryId, input.categoryId));
+  }
+  if (input.kind !== undefined) {
+    conditions.push(eq(transactions.kind, input.kind));
+  }
+  if (input.paid !== undefined) {
+    conditions.push(eq(transactions.paid, input.paid));
+  }
+  if (input.minMinor !== undefined) {
+    conditions.push(gte(transactions.amountMinor, input.minMinor));
+  }
+  if (input.maxMinor !== undefined) {
+    conditions.push(lte(transactions.amountMinor, input.maxMinor));
+  }
+  if (input.text !== undefined) {
+    const pattern = `%${escapeLike(input.text.toLowerCase())}%`;
+    conditions.push(
+      or(
+        sql`lower(${transactions.description}) LIKE ${pattern} ESCAPE '\\'`,
+        sql`lower(coalesce(${transactions.notes}, '')) LIKE ${pattern} ESCAPE '\\'`,
+      )!,
+    );
+  }
+
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const totalRow = db
+    .select({ total: sql<number>`count(*)` })
+    .from(transactions)
+    .where(where)
+    .get();
+  const items = selectTransactionRows(db, where, {
+    limit: input.limit,
+    offset: input.offset,
+  });
+
+  return { items, total: totalRow?.total ?? 0 };
 }
 
 export function createTransaction(
