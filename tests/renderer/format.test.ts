@@ -1,4 +1,4 @@
-import { enUS, es, ptBR } from 'date-fns/locale';
+import { enUS, es, ptBR } from 'react-day-picker/locale';
 import { describe, expect, it } from 'vitest';
 import {
   dateFnsLocale,
@@ -24,6 +24,9 @@ describe('format', () => {
     expect(dateFnsLocale('en')).toBe(enUS);
     expect(dateFnsLocale('pt-BR')).toBe(ptBR);
     expect(dateFnsLocale('es')).toBe(es);
+    // Calendar aria labels come from react-day-picker's locale extension.
+    const pt = dateFnsLocale('pt-BR') as { labels?: Record<string, unknown> };
+    expect(pt.labels).toBeDefined();
   });
 
   it('weekStartsOn', () => {

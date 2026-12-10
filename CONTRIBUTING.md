@@ -10,7 +10,7 @@ npm run verify   # typecheck + lint + tests with coverage (>= 80%)
 
 ## Project structure
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the layers (`src/shared`, `src/core`, `src/main`, `src/preload`, `src/renderer`) and the rules of each one.
+See [ARCHITECTURE.md](docs/ARCHITECTURE.md) for the layers (`src/shared`, `src/core`, `src/main`, `src/preload`, `src/renderer`) and the rules of each one.
 
 ## Commits and pull requests
 

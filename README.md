@@ -112,6 +112,8 @@ npm run dev
 
 MutumCash ships with a built-in **MCP server (`--mcp`)** over stdio and a **CLI (`--cli`)** backed by the same operation contract as the desktop UI. When an AI client writes to the database while the app is open, the UI refreshes automatically within ~1 second.
 
+Without `--db`, the AI works on the local working copy of the most recently opened data folder. Open MutumCash and choose a data folder at least once first; otherwise `--mcp`/`--cli` exit with an error instead of creating an empty database. While the app is closed, AI writes go to that local working copy and reach the synced data folder the next time the app opens the folder.
+
 ### Claude Code
 
 Register the installed app on macOS:
@@ -124,6 +126,8 @@ Executable paths on other platforms:
 
 - **Windows:** `%LOCALAPPDATA%\Programs\MutumCash\mutumcash.exe`
 - **Linux:** your `.AppImage` path (or `/usr/bin/mutumcash` / `/opt/MutumCash/mutumcash` for `.deb`/`.rpm` installs)
+
+> **Known limitation (Windows):** `mutumcash.exe` is built as a GUI application, not a console one. The headless modes have not been verified on Windows yet; in particular, `--cli` output may not appear when run from `cmd` or PowerShell, and stdio behaviour with MCP clients is untested.
 
 ### Other MCP clients (generic JSON config)
 
@@ -145,7 +149,7 @@ List every available operation or invoke one with JSON arguments:
 /Applications/MutumCash.app/Contents/MacOS/MutumCash --cli summary.month '{"month":"2026-12"}'
 ```
 
-> **Note:** Restoring a backup in the desktop app is blocked while an AI client (`--mcp` or `--cli`) is connected to the same database. Close or disconnect the AI client before restoring.
+> **Note:** Restoring a backup in the desktop app is blocked while an AI client (`--mcp` or `--cli`) is connected to the same database. Close or disconnect the AI client before restoring. Likewise, `--mcp`/`--cli` refuse to start while a restore is in progress or was interrupted; open the app to finish it.
 
 ### Development
 
@@ -156,6 +160,8 @@ npm run build
 mkdir -p .dev-data
 claude mcp add mutumcash-dev -- <repo>/node_modules/.bin/electron <repo> --mcp --db <repo>/.dev-data/mcp.db
 ```
+
+As with `npm run dev`, `ELECTRON_RUN_AS_NODE` must **not** be set in the environment that launches this command (for example, a VS Code integrated terminal); otherwise Electron runs as plain Node and the app cannot start. Run `unset ELECTRON_RUN_AS_NODE` first.
 
 ## Tests
 

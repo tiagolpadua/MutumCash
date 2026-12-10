@@ -1,4 +1,5 @@
-import { enUS, es, ptBR } from 'date-fns/locale';
+// react-day-picker's locales extend date-fns's with the Calendar's aria labels.
+import { enUS, es, ptBR } from 'react-day-picker/locale';
 import type { Locale } from 'date-fns';
 import type { Language } from '@shared/i18n';
 import { isoToLocalDate, monthToLocalDate } from '@shared/dates';

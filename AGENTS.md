@@ -4,7 +4,7 @@ Guidance for AI coding agents working on MutumCash. Humans: see [README.md](READ
 
 MutumCash is an open-source, 100% local personal finance desktop app (Electron + React + SQLite). The UI ships in English, Portuguese (Brazil) and Spanish, with one currency per installation. **English is the source language** for code, comments, docs, commit messages and the API contract.
 
-Read [ARCHITECTURE.md](ARCHITECTURE.md) before making structural changes; it is the source of truth for layers, data model and i18n. This file only lists what you need to work safely.
+Read [ARCHITECTURE.md](docs/ARCHITECTURE.md) before making structural changes; it is the source of truth for layers, data model and i18n. This file only lists what you need to work safely.
 
 ## Commands
 
