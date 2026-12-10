@@ -169,6 +169,18 @@ describe('runAutoBackupOnce', () => {
       at: checkAt.toISOString(),
     });
     expect(existsSync(join(f1Dir, backupFileName('auto', checkAt)))).toBe(true);
+
+    // The future file must not make the next hourly tick due again.
+    const nextTick = new Date(checkAt.getTime() + HOUR_MS);
+    expect(
+      runAutoBackupOnce(makeTarget(db), {
+        appVersion: '1.0.0',
+        now: () => nextTick,
+      }),
+    ).toBeNull();
+    expect(existsSync(join(f1Dir, backupFileName('auto', nextTick)))).toBe(
+      false,
+    );
   });
 
   test('ignores recent manual and pre-restore backups when checking 24h auto interval', () => {

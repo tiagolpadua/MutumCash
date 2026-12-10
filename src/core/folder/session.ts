@@ -129,7 +129,7 @@ export class FolderSession {
    * migrating it outside `work.db` before swapping and publishing the result.
    */
   restore(validatedDbPath: string): Promise<void> {
-    // Stage 3: refuse here while another MutumCash process has work.db open.
+    // The agent-lock check (an AI client has work.db open) lives in main's BackupController.restore.
     if (this.closed) {
       return Promise.resolve();
     }

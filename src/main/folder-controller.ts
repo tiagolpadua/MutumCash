@@ -175,6 +175,10 @@ export class FolderController {
       if (session === null) {
         throw new AppError('NO_FOLDER', 'errors.noFolder');
       }
+      // Refuse before beforeSwap so a refused restore leaves no safety backup.
+      if (session.status.state === 'conflict') {
+        throw new AppError('CONFLICT', 'errors.restoreDuringConflict');
+      }
       await beforeSwap(session);
       await session.restore(validatedDbPath);
     });

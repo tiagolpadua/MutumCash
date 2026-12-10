@@ -441,6 +441,36 @@ test('BackupNotices shows warning toast at most once per session when lastAuto.o
   expect(toast.warning).toHaveBeenCalledTimes(1);
 });
 
+test('BackupNotices shows the failure toast again after another folder is opened', async () => {
+  statusMock.mockResolvedValue({
+    ok: true,
+    data: {
+      lastAuto: {
+        ok: false,
+        key: 'errors.backupDirMissing',
+        params: { dir: '/Volumes/USB' },
+        at: '2026-12-09T10:00:00.000Z',
+      },
+    },
+  });
+
+  renderWithProviders(<BackupNotices />);
+  await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
+
+  await act(async () => {
+    for (const cb of folderListeners) {
+      cb({
+        kind: 'open',
+        name: 'Other',
+        path: '/Users/tiago/Other',
+        status: { state: 'saved', at: '2026-12-09T10:00:00.000Z' },
+        conflictCopies: [],
+      });
+    }
+  });
+  await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(2));
+});
+
 test('backup.onChanged and folder.onChanged invalidate backup queries', async () => {
   const { queryClient } = renderWithProviders(<BackupNotices />);
   const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');

@@ -747,6 +747,30 @@ describe('FolderController', () => {
     expect(restoreSpy).not.toHaveBeenCalled();
   });
 
+  test('restore refuses during a conflict before running beforeSwap', async () => {
+    const folderA = join(root, 'FolderA');
+    await seedFolder(folderA);
+    const deps = createTestDeps({ pickFolder: async () => folderA });
+    const controller = trackController(new FolderController(deps));
+    await controller.open();
+
+    const session = controller.session!;
+    vi.spyOn(session, 'status', 'get').mockReturnValue({
+      state: 'conflict',
+    } as never);
+    const restoreSpy = vi.spyOn(session, 'restore').mockResolvedValue();
+    const beforeSwap = vi.fn<() => void>();
+
+    await expect(
+      controller.restore('/tmp/some-backup.db', beforeSwap),
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      key: 'errors.restoreDuringConflict',
+    });
+    expect(beforeSwap).not.toHaveBeenCalled();
+    expect(restoreSpy).not.toHaveBeenCalled();
+  });
+
   test('onSessionChange fires with session on open and null on close/quit', async () => {
     const folderA = join(root, 'FolderA');
     await seedFolder(folderA);

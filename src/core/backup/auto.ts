@@ -1,4 +1,5 @@
 import { AppError } from '@shared/errors';
+import type { AutoBackupResult } from '@shared/schemas/backup';
 import type { Db } from '../db/client';
 import { getSettings } from '../services/settings';
 import { createBackup, type BackupFolderRef } from './create';
@@ -15,14 +16,7 @@ export interface AutoBackupTarget {
   folder: BackupFolderRef;
 }
 
-export type AutoBackupResult =
-  | { ok: true; path: string; at: string }
-  | {
-      ok: false;
-      key: string;
-      params: Record<string, string | number>;
-      at: string;
-    };
+export type { AutoBackupResult };
 
 function toFailureResult(err: unknown, at: Date): AutoBackupResult {
   if (err instanceof AppError) {
@@ -55,10 +49,15 @@ export function runAutoBackupOnce(
     if (!getSettings(target.db)) return null;
 
     const entries = listBackups(target.backupDir, target.folder.id);
-    const newestAuto = entries.find((entry) => entry.kind === 'auto');
-    if (newestAuto) {
-      const ageMs = now.getTime() - Date.parse(newestAuto.createdAt);
-      if (ageMs >= 0 && ageMs < DAY_MS) {
+    // Future-dated autos (clock skew) are ignored: the newest auto at or before
+    // `now` decides, so a future file cannot make every hourly tick due.
+    const newestPastAuto = entries.find(
+      (entry) =>
+        entry.kind === 'auto' && Date.parse(entry.createdAt) <= now.getTime(),
+    );
+    if (newestPastAuto) {
+      const ageMs = now.getTime() - Date.parse(newestPastAuto.createdAt);
+      if (ageMs < DAY_MS) {
         return null;
       }
     }
