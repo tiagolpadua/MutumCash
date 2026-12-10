@@ -153,6 +153,18 @@ describe('fsutil', () => {
     expect(await isEmptyDir(empty)).toBe(false);
     expect(await isEmptyDir(file)).toBe(false);
   });
+
+  test('isEmptyDir ignores OS metadata files (.DS_Store, desktop.ini, Thumbs.db)', async () => {
+    const shown = join(dir, 'shown-by-finder');
+    await mkdir(shown);
+    await writeFile(join(shown, '.DS_Store'), 'x');
+    await writeFile(join(shown, 'desktop.ini'), 'x');
+    await writeFile(join(shown, 'Thumbs.db'), 'x');
+    expect(await isEmptyDir(shown)).toBe(true);
+
+    await writeFile(join(shown, 'notes.txt'), 'x');
+    expect(await isEmptyDir(shown)).toBe(false);
+  });
 });
 
 describe('machine', () => {

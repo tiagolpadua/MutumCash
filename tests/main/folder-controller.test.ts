@@ -20,6 +20,7 @@ import type { Ask } from '@core/folder/open';
 import { touchRecent } from '@core/folder/recent';
 import { FolderSession } from '@core/folder/session';
 import { initializeSettings } from '@core/services/settings';
+import { AppError } from '@shared/errors';
 import type { FolderState } from '@shared/folder';
 import {
   FolderController,
@@ -794,6 +795,85 @@ describe('FolderController', () => {
 
     await controller.quit();
     expect(seen).toEqual([firstSession, null, secondSession, null]);
+  });
+
+  test('startup survives an fs error from openFolder and stays on the start screen', async () => {
+    const folderA = join(root, 'FolderA');
+    const folderId = await seedFolder(folderA);
+    await touchRecent(
+      userData,
+      { path: folderA, name: 'FolderA', folderId },
+      currentTime,
+    );
+    const eacces = Object.assign(new Error('EACCES: permission denied'), {
+      code: 'EACCES',
+    });
+    vi.spyOn(openModule, 'openFolder').mockRejectedValue(eacces);
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const deps = createTestDeps();
+    const controller = trackController(new FolderController(deps));
+
+    await expect(controller.startup()).resolves.toBeUndefined();
+
+    expect(controller.session).toBeNull();
+    expect(deps.errors).toEqual(['folder.errors.unavailable']);
+    expect(deps.states.at(-1)).toMatchObject({ kind: 'none' });
+    expect(consoleSpy).toHaveBeenCalled();
+  });
+
+  test('startup with an unreadable folder does not throw', async () => {
+    const folderA = join(root, 'FolderA');
+    const folderId = await seedFolder(folderA);
+    await touchRecent(
+      userData,
+      { path: folderA, name: 'FolderA', folderId },
+      currentTime,
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    // Manifest readable (so recents marks it available) but mutumcash.db is not.
+    await chmod(join(folderA, 'mutumcash.db'), 0o000);
+    try {
+      const deps = createTestDeps();
+      const controller = trackController(new FolderController(deps));
+      await expect(controller.startup()).resolves.toBeUndefined();
+      expect(controller.session).toBeNull();
+      expect(deps.errors).toEqual(['folder.errors.unavailable']);
+      expect(deps.states.at(-1)).toMatchObject({ kind: 'none' });
+    } finally {
+      await chmod(join(folderA, 'mutumcash.db'), 0o644);
+    }
+  });
+
+  test('openRecent surfaces an AppError from openFolder by its i18n key', async () => {
+    const folderA = join(root, 'FolderA');
+    await seedFolder(folderA);
+    vi.spyOn(openModule, 'openFolder').mockRejectedValue(
+      new AppError('CONFLICT', 'errors.workCopyBlockedByAgent'),
+    );
+
+    const deps = createTestDeps();
+    const controller = trackController(new FolderController(deps));
+
+    await expect(controller.openRecent(folderA)).resolves.toBeUndefined();
+    expect(controller.session).toBeNull();
+    expect(deps.errors).toEqual(['errors.workCopyBlockedByAgent']);
+  });
+
+  test('resolveConflict surfaces an AppError from the session by its i18n key', async () => {
+    const folderA = join(root, 'FolderA');
+    await seedFolder(folderA);
+    const deps = createTestDeps({ pickFolder: async () => folderA });
+    const controller = trackController(new FolderController(deps));
+    await controller.open();
+    vi.spyOn(controller.session!, 'resolveConflict').mockRejectedValue(
+      new AppError('CONFLICT', 'errors.workCopyBlockedByAgent'),
+    );
+
+    await expect(
+      controller.resolveConflict('useFolder'),
+    ).resolves.toBeUndefined();
+    expect(deps.errors).toEqual(['errors.workCopyBlockedByAgent']);
   });
 });
 

@@ -40,7 +40,9 @@
     "inspectionExpired": "Esta vista previa de la copia de seguridad ha caducado. Selecciona la copia de seguridad de nuevo para restaurarla.",
     "restoreFailed": "No se pudo restaurar la copia de seguridad. Se conservaron tus datos anteriores.",
     "restoreDuringConflict": "Resuelve el conflicto de sincronización antes de restaurar una copia de seguridad",
-    "restoreBlockedByAgent": "Cierra el cliente de IA conectado a MutumCash antes de restaurar"
+    "restoreBlockedByAgent": "Cierra el cliente de IA conectado a MutumCash antes de restaurar",
+    "workCopyBlockedByAgent": "Cierra el cliente de IA (MCP/CLI) que está usando MutumCash e inténtalo de nuevo.",
+    "folderIdentityChanged": "Esta carpeta ahora contiene otro conjunto de datos de MutumCash. Ciérrala y ábrela de nuevo."
   },
   "validation": {
     "invalidId": "Identificador no válido",

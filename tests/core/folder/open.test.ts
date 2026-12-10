@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { acquireAgentLock } from '@core/agent-lock';
 import { openDb, type Db } from '@core/db/client';
 import { accounts } from '@core/db/schema';
 import {
@@ -504,6 +505,70 @@ describe('openFolder reconcile', () => {
     expect(
       dbAccountNamesFromFile(join(folderDir, BACKUPS_DIR, backups[0]!)),
     ).toEqual(['Initial', 'LocalA']);
+  });
+
+  test('row 4: refuses to replace work.db while an AI client holds it open', async () => {
+    const { cacheDir } = await makeFolder(folderDir, makeDepsA(), ['Initial']);
+
+    const openB = await openFolder(folderDir, makeDepsB(), neverAsk);
+    if (openB.kind !== 'ok') throw new Error('expected ok');
+    openB.folder.db
+      .insert(accounts)
+      .values({ name: 'FromB', type: 'savings', initialBalanceMinor: 2000 })
+      .run();
+    currentTime = new Date(2026, 11, 9, 14, 10, 0);
+    expect((await publish(openB.folder, makeDepsB())).kind).toBe('published');
+    openB.folder.db.$client.close();
+    await removeLock(folderDir, makeDepsB().machine.machineId);
+
+    const workPath = join(cacheDir, 'work.db');
+    const release = acquireAgentLock(workPath);
+    try {
+      await expect(
+        openFolder(folderDir, makeDepsA(), neverAsk),
+      ).rejects.toMatchObject({
+        name: 'AppError',
+        key: 'errors.workCopyBlockedByAgent',
+      });
+    } finally {
+      release();
+    }
+    expect(dbAccountNamesFromFile(workPath)).toEqual(['Initial']);
+    expect(await readLock(folderDir)).toBeNull();
+  });
+
+  test('row 5 useFolder: refuses to replace work.db while an AI client holds it open, writing no backup', async () => {
+    const { cacheDir } = await makeFolder(folderDir, makeDepsA(), ['Initial']);
+
+    const openB = await openFolder(folderDir, makeDepsB(), neverAsk);
+    if (openB.kind !== 'ok') throw new Error('expected ok');
+    openB.folder.db
+      .insert(accounts)
+      .values({ name: 'FromB', type: 'savings', initialBalanceMinor: 2000 })
+      .run();
+    currentTime = new Date(2026, 11, 9, 14, 10, 0);
+    expect((await publish(openB.folder, makeDepsB())).kind).toBe('published');
+    openB.folder.db.$client.close();
+    await removeLock(folderDir, makeDepsB().machine.machineId);
+
+    const workPath = join(cacheDir, 'work.db');
+    const workDbA = openDb(workPath, 'drizzle');
+    workDbA
+      .insert(accounts)
+      .values({ name: 'LocalA', type: 'wallet', initialBalanceMinor: 300 })
+      .run();
+    workDbA.$client.close();
+
+    const release = acquireAgentLock(workPath);
+    try {
+      await expect(
+        openFolder(folderDir, makeDepsA(), async () => 'useFolder' as never),
+      ).rejects.toMatchObject({ key: 'errors.workCopyBlockedByAgent' });
+    } finally {
+      release();
+    }
+    expect(dbAccountNamesFromFile(workPath)).toEqual(['Initial', 'LocalA']);
+    expect(await exists(join(folderDir, BACKUPS_DIR))).toBe(false);
   });
 
   test('row 5: rev > base rev, local changed asks conflict; keepMine backs up folder db and sets publishNow true', async () => {

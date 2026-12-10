@@ -40,7 +40,9 @@
     "inspectionExpired": "This backup preview has expired. Select the backup again to restore it.",
     "restoreFailed": "Could not restore the backup. Your previous data was kept.",
     "restoreDuringConflict": "Resolve the sync conflict before restoring a backup",
-    "restoreBlockedByAgent": "Close the AI client connected to MutumCash before restoring"
+    "restoreBlockedByAgent": "Close the AI client connected to MutumCash before restoring",
+    "workCopyBlockedByAgent": "Close the AI client (MCP/CLI) using MutumCash, then try again.",
+    "folderIdentityChanged": "This folder now holds a different MutumCash data set. Close it and open it again."
   },
   "validation": {
     "invalidId": "Invalid identifier",

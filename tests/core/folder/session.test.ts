@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { acquireAgentLock } from '@core/agent-lock';
 import { openDb, type Db } from '@core/db/client';
 import { accounts } from '@core/db/schema';
 import {
@@ -19,7 +20,7 @@ import { readLock, readManifest, writeManifest } from '@core/folder/manifest';
 import { openFolder, type Ask } from '@core/folder/open';
 import { publish } from '@core/folder/publish';
 import { FolderSession } from '@core/folder/session';
-import { snapshotDb } from '@core/folder/snapshot';
+import { latestMigration, snapshotDb } from '@core/folder/snapshot';
 import { readState } from '@core/folder/state';
 import type { FolderDeps, OpenFolder, PublishResult } from '@core/folder/types';
 import type { SyncStatus } from '@shared/folder';
@@ -105,6 +106,72 @@ function makePublishSpy() {
   }
 
   return { fn, results, inflight, waitForCallCount };
+}
+
+/**
+ * A publish whose first call takes its snapshot and publishes, then blocks
+ * until `releaseFirst()` — simulating an in-flight publish with a stale snapshot.
+ */
+function makeGatedPublish() {
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
+  const state = { firstDone: false };
+  let calls = 0;
+  const fn = vi.fn<typeof publish>(async (f, d) => {
+    calls += 1;
+    const res = await publish(f, d);
+    if (calls === 1) {
+      state.firstDone = true;
+      await gate;
+    }
+    return res;
+  });
+  return {
+    fn,
+    releaseFirst: () => release(),
+    get firstDone() {
+      return state.firstDone;
+    },
+  };
+}
+
+async function enterConflict(
+  session: FolderSession,
+  spy: ReturnType<typeof makePublishSpy>,
+  manifestPatch: Record<string, unknown>,
+): Promise<void> {
+  const manifestRes = await readManifest(folderDir);
+  if (manifestRes.kind !== 'ok') throw new Error('expected manifest');
+  await writeManifest(folderDir, {
+    ...manifestRes.manifest,
+    revision: 2,
+    publishedAt: '2026-12-09T12:07:00.000Z',
+    publishedBy: {
+      machineId: '22222222-2222-4222-8222-222222222222',
+      machineName: 'LaptopB',
+    },
+    ...manifestPatch,
+  });
+  session.db
+    .insert(accounts)
+    .values({ name: 'LocalData', type: 'wallet', initialBalanceMinor: 111 })
+    .run();
+  session.markChanged();
+  await vi.advanceTimersByTimeAsync(PUBLISH_DEBOUNCE_MS);
+  await spy.waitForCallCount(1);
+  expect(session.status.state).toBe('conflict');
+}
+
+async function expectLocalKept(session: FolderSession): Promise<void> {
+  expect(session.db.$client.open).toBe(true);
+  expect(
+    session.db
+      .select()
+      .from(accounts)
+      .all()
+      .map((a) => a.name),
+  ).toEqual(['LocalData']);
+  expect(session.status.state).toBe('conflict');
+  expect(await exists(join(folderDir, BACKUPS_DIR))).toBe(false);
 }
 
 beforeEach(async () => {
@@ -540,6 +607,70 @@ describe('FolderSession', () => {
     });
   });
 
+  test('close() after an in-flight publish still publishes writes made after its snapshot', async () => {
+    const { folder, deps } = await createAndOpen();
+    const gated = makeGatedPublish();
+    const session = new FolderSession(folder, deps, {
+      publishFn: gated.fn,
+    });
+    sessions.push(session);
+
+    session.db
+      .insert(accounts)
+      .values({ name: 'First', type: 'wallet', initialBalanceMinor: 1 })
+      .run();
+    currentTime = new Date('2026-12-09T12:05:00.000Z');
+    void session.publishNow();
+    await waitForCondition(() => gated.firstDone);
+
+    // Written after the in-flight snapshot was taken.
+    session.db
+      .insert(accounts)
+      .values({ name: 'Last', type: 'wallet', initialBalanceMinor: 2 })
+      .run();
+
+    const closing = session.close();
+    gated.releaseFirst();
+    expect(await closing).toEqual({ published: true });
+
+    const folderDb = new Database(join(folderDir, DB_FILE), {
+      readonly: true,
+    });
+    try {
+      const rows = folderDb
+        .prepare('SELECT name FROM accounts ORDER BY name')
+        .all() as Array<{ name: string }>;
+      expect(rows.map((r) => r.name)).toEqual(['First', 'Last']);
+    } finally {
+      folderDb.close();
+    }
+  });
+
+  test('publishLatest (explicit save) waits for an in-flight publish and publishes newer writes', async () => {
+    const { folder, deps } = await createAndOpen();
+    const gated = makeGatedPublish();
+    const session = new FolderSession(folder, deps, {
+      publishFn: gated.fn,
+    });
+    sessions.push(session);
+
+    session.db
+      .insert(accounts)
+      .values({ name: 'First', type: 'wallet', initialBalanceMinor: 1 })
+      .run();
+    void session.publishNow();
+    await waitForCondition(() => gated.firstDone);
+    session.db
+      .insert(accounts)
+      .values({ name: 'Last', type: 'wallet', initialBalanceMinor: 2 })
+      .run();
+
+    const saving = session.publishLatest();
+    gated.releaseFirst();
+    expect(await saving).toMatchObject({ kind: 'published', revision: 3 });
+    expect(gated.fn).toHaveBeenCalledTimes(2);
+  });
+
   test('close() resolves after timeout even if publish hangs', async () => {
     const { folder, deps } = await createAndOpen();
     const hangingPublish = vi.fn<typeof publish>(
@@ -634,6 +765,65 @@ describe('FolderSession', () => {
     ).toEqual(['LocalData']);
     expect(session.status.state).toBe('conflict');
     expect(onExternalChange).not.toHaveBeenCalled();
+  });
+
+  test('resolveConflict useFolder refuses a folder written by a newer schema', async () => {
+    const { folder, deps } = await createAndOpen();
+    const spy = makePublishSpy();
+    const session = new FolderSession(folder, deps, { publishFn: spy.fn });
+    sessions.push(session);
+
+    await enterConflict(session, spy, {
+      schemaVersion: latestMigration('drizzle') + 1,
+    });
+
+    await expect(session.resolveConflict('useFolder')).rejects.toMatchObject({
+      name: 'AppError',
+      key: 'folder.errors.newerSchema',
+    });
+    await expectLocalKept(session);
+  });
+
+  test('resolveConflict useFolder refuses when the folder now holds a different data set (folderId)', async () => {
+    const { folder, deps } = await createAndOpen();
+    const spy = makePublishSpy();
+    const session = new FolderSession(folder, deps, { publishFn: spy.fn });
+    sessions.push(session);
+
+    await enterConflict(session, spy, {
+      folderId: '99999999-9999-4999-8999-999999999999',
+    });
+
+    await expect(session.resolveConflict('useFolder')).rejects.toMatchObject({
+      name: 'AppError',
+      key: 'errors.folderIdentityChanged',
+    });
+    await expectLocalKept(session);
+  });
+
+  test('resolveConflict useFolder refuses while an AI client holds work.db open', async () => {
+    const { folder, deps } = await createAndOpen();
+    const spy = makePublishSpy();
+    const session = new FolderSession(folder, deps, { publishFn: spy.fn });
+    sessions.push(session);
+
+    // Folder db unchanged (sha still valid); only the revision moved on.
+    await enterConflict(session, spy, {});
+
+    const release = acquireAgentLock(join(folder.cacheDir, 'work.db'));
+    try {
+      await expect(session.resolveConflict('useFolder')).rejects.toMatchObject({
+        name: 'AppError',
+        key: 'errors.workCopyBlockedByAgent',
+      });
+    } finally {
+      release();
+    }
+    await expectLocalKept(session);
+
+    // Once the AI client is gone the same resolution succeeds.
+    await session.resolveConflict('useFolder');
+    expect(session.status.state).toBe('saved');
   });
 
   test('close() while resolveConflict useFolder is in flight leaks no db or watcher timer', async () => {

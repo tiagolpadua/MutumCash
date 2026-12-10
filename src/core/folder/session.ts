@@ -4,6 +4,7 @@ import { AppError } from '@shared/errors';
 import type { SyncStatus } from '@shared/folder';
 import { openDb, type Db } from '../db/client';
 import { watchExternalChanges } from '../watch';
+import { assertNoLiveAgents } from './agents';
 import {
   BEFORE_RESTORE_SUFFIX,
   DB_FILE,
@@ -17,7 +18,7 @@ import {
 import { copyFileAtomic, exists, sha256File } from './fsutil';
 import { readManifest, removeLock, writeLock } from './manifest';
 import { backupConflictLoser, publish } from './publish';
-import { snapshotDb } from './snapshot';
+import { dbSchemaVersion, latestMigration, snapshotDb } from './snapshot';
 import { writeState } from './state';
 import type { FolderDeps, OpenFolder, PublishResult } from './types';
 
@@ -114,6 +115,21 @@ export class FolderSession {
     });
     this.inFlightPublish = pending;
     return pending;
+  }
+
+  /**
+   * Publish a snapshot that includes every write made before this call. Unlike
+   * `publishNow`, it does not reuse an in-flight publish (whose snapshot may
+   * predate the latest writes): it waits for it and then publishes again. A
+   * second publish with no new writes is cheap and reports `unchanged`. Used
+   * for close and for the explicit "Save to folder now" action.
+   */
+  async publishLatest(): Promise<PublishResult> {
+    const inFlight = this.inFlightPublish;
+    if (inFlight) {
+      await inFlight;
+    }
+    return this.publishNow();
   }
 
   /** Resolve a runtime publish conflict by keeping local data or reloading the folder DB. */
@@ -364,10 +380,21 @@ export class FolderSession {
 
   private async resolveWithFolder(): Promise<void> {
     const manifestRes = await readManifest(this.folder.path);
+    if (manifestRes.kind === 'newerFormat') {
+      throw new AppError('CONFLICT', 'folder.errors.newerFormat');
+    }
     if (manifestRes.kind !== 'ok') {
       throw new Error(`Cannot use folder: manifest is ${manifestRes.kind}`);
     }
     const manifest = manifestRes.manifest;
+    // Same guards as openFolder: never adopt another data set or a newer schema.
+    if (manifest.folderId !== this.folder.folderId) {
+      throw new AppError('CONFLICT', 'errors.folderIdentityChanged');
+    }
+    const appLatest = latestMigration(this.deps.migrationsFolder);
+    if (manifest.schemaVersion > appLatest) {
+      throw new AppError('CONFLICT', 'folder.errors.newerSchema');
+    }
 
     const folderDbPath = join(this.folder.path, DB_FILE);
     let actualSha: string;
@@ -386,6 +413,12 @@ export class FolderSession {
         `Cannot use folder: ${DB_FILE} SHA-256 mismatch (folder may still be syncing)`,
       );
     }
+    if (dbSchemaVersion(folderDbPath) > appLatest) {
+      throw new AppError('CONFLICT', 'folder.errors.newerSchema');
+    }
+    // Refuse before the loser backup so a refused swap leaves nothing behind.
+    const workDbPath = join(this.folder.cacheDir, 'work.db');
+    assertNoLiveAgents(workDbPath);
     if (this.closed) {
       return;
     }
@@ -420,7 +453,6 @@ export class FolderSession {
         this.currentDb.$client.close();
       }
 
-      const workDbPath = join(this.folder.cacheDir, 'work.db');
       await rm(`${workDbPath}-wal`, { force: true });
       await rm(`${workDbPath}-shm`, { force: true });
       await rename(incomingPath, workDbPath);
@@ -512,7 +544,7 @@ export class FolderSession {
       if (!this.currentDb.$client.open) {
         return { kind: 'error', error: new Error('Database closed') };
       }
-      return this.publishNow();
+      return this.publishLatest();
     };
 
     let published = false;

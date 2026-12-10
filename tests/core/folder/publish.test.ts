@@ -464,4 +464,41 @@ describe('backupConflictLoser', () => {
     );
     expect(await readFile(dest, 'utf8')).toBe('sqlite-bytes');
   });
+
+  test('backupConflictLoser never overwrites an existing backup from the same minute', async () => {
+    const when = new Date(2026, 11, 9, 14, 5);
+    const srcs = ['first', 'second', 'third'];
+    await Promise.all(
+      srcs.map((content) => writeFile(join(root, `${content}.db`), content)),
+    );
+    const dests = [
+      await backupConflictLoser(
+        folderDir,
+        join(root, 'first.db'),
+        'MacA',
+        when,
+      ),
+      await backupConflictLoser(
+        folderDir,
+        join(root, 'second.db'),
+        'MacA',
+        when,
+      ),
+      await backupConflictLoser(
+        folderDir,
+        join(root, 'third.db'),
+        'MacA',
+        when,
+      ),
+    ];
+
+    expect(dests.map((d) => basename(d))).toEqual([
+      'mutumcash-conflito-MacA-2026-12-09-1405.db',
+      'mutumcash-conflito-MacA-2026-12-09-1405-2.db',
+      'mutumcash-conflito-MacA-2026-12-09-1405-3.db',
+    ]);
+    expect(await Promise.all(dests.map((d) => readFile(d, 'utf8')))).toEqual(
+      srcs,
+    );
+  });
 });

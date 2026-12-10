@@ -5,6 +5,7 @@ import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { openDb, type Db } from '../db/client';
 import * as schema from '../db/schema';
+import { assertNoLiveAgents } from './agents';
 import { BEFORE_RESTORE_SUFFIX, DB_FILE } from './constants';
 import { copyFileAtomic, exists, sha256File } from './fsutil';
 import {
@@ -234,6 +235,7 @@ async function reconcile(
 ): Promise<ReconcileOutcome> {
   const workDbPath = join(cacheDir, 'work.db');
   if (state === null || !(await exists(workDbPath))) {
+    assertNoLiveAgents(workDbPath);
     await removeWalSidecars(workDbPath);
     await copyFileAtomic(folderDbPath, workDbPath);
     return {
@@ -261,6 +263,7 @@ async function reconcile(
     }
 
     if (rev > baseRev && !localChanged) {
+      assertNoLiveAgents(workDbPath);
       await removeWalSidecars(workDbPath);
       await copyFileAtomic(folderDbPath, workDbPath);
       return {
@@ -281,6 +284,8 @@ async function reconcile(
     }
 
     if (choice === 'useFolder') {
+      // Refuse before the backup so a refused replacement leaves nothing behind.
+      assertNoLiveAgents(workDbPath);
       await backupConflictLoser(
         path,
         snapPath,

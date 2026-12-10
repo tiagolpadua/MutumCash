@@ -88,11 +88,17 @@ export async function readJson<T>(
   return parse(parsed);
 }
 
-/** Return `true` when `path` is an existing empty directory. */
+// Metadata files that file managers drop into any folder they display.
+const OS_METADATA_FILES = new Set(['.ds_store', 'desktop.ini', 'thumbs.db']);
+
+/**
+ * Return `true` when `path` is an existing directory that is empty, ignoring
+ * OS metadata files (`.DS_Store`, `desktop.ini`, `Thumbs.db`).
+ */
 export async function isEmptyDir(path: string): Promise<boolean> {
   try {
     const entries = await readdir(path);
-    return entries.length === 0;
+    return entries.every((name) => OS_METADATA_FILES.has(name.toLowerCase()));
   } catch {
     return false;
   }

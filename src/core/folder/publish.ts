@@ -2,7 +2,7 @@ import { access, constants, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { format } from 'date-fns';
 import { BACKUPS_DIR, DB_FILE, MANIFEST_FORMAT } from './constants';
-import { copyFileAtomic } from './fsutil';
+import { copyFileAtomic, exists } from './fsutil';
 import { readManifest, writeManifest } from './manifest';
 import { latestMigration, snapshotDb } from './snapshot';
 import { readState, writeState } from './state';
@@ -78,10 +78,17 @@ export async function publish(
   }
 }
 
+/** Return `<base>.db`, or `<base>-<n>.db` for the first `n >= 2` not taken. */
+async function firstFreeName(base: string, n: number): Promise<string> {
+  const candidate = n === 1 ? `${base}.db` : `${base}-${n}.db`;
+  return (await exists(candidate)) ? firstFreeName(base, n + 1) : candidate;
+}
+
 /**
  * Copy a losing database file during conflict resolution into
  * `<folderPath>/backups/mutumcash-conflito-<machineName>-<yyyy-MM-dd-HHmm>.db`
- * and return the destination path.
+ * (suffixed `-2`, `-3`, ... if that name is taken, so earlier backups are never
+ * overwritten) and return the destination path.
  */
 export async function backupConflictLoser(
   folderPath: string,
@@ -91,11 +98,12 @@ export async function backupConflictLoser(
 ): Promise<string> {
   const safeMachine = machineName.replace(/[/\\]/g, '-');
   const stamp = format(now, 'yyyy-MM-dd-HHmm');
-  const dest = join(
+  const base = join(
     folderPath,
     BACKUPS_DIR,
-    `mutumcash-conflito-${safeMachine}-${stamp}.db`,
+    `mutumcash-conflito-${safeMachine}-${stamp}`,
   );
+  const dest = await firstFreeName(base, 1);
   await copyFileAtomic(sourceDb, dest);
   return dest;
 }

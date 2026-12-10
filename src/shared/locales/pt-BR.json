@@ -40,7 +40,9 @@
     "inspectionExpired": "Esta visualização do backup expirou. Selecione o backup novamente para restaurá-lo.",
     "restoreFailed": "Não foi possível restaurar o backup. Seus dados anteriores foram mantidos.",
     "restoreDuringConflict": "Resolva o conflito de sincronização antes de restaurar um backup",
-    "restoreBlockedByAgent": "Feche o cliente de IA conectado ao MutumCash antes de restaurar"
+    "restoreBlockedByAgent": "Feche o cliente de IA conectado ao MutumCash antes de restaurar",
+    "workCopyBlockedByAgent": "Feche o cliente de IA (MCP/CLI) que está usando o MutumCash e tente novamente.",
+    "folderIdentityChanged": "Esta pasta agora contém outro conjunto de dados do MutumCash. Feche-a e abra-a novamente."
   },
   "validation": {
     "invalidId": "Identificador inválido",

@@ -6,7 +6,7 @@ import { createFolder } from '@core/folder/create';
 import { exists } from '@core/folder/fsutil';
 import { hasLegacyDb, importLegacy } from '@core/folder/import-legacy';
 import { removeLock } from '@core/folder/manifest';
-import { openFolder, type Ask } from '@core/folder/open';
+import { openFolder, type Ask, type OpenResult } from '@core/folder/open';
 import {
   clearRecents,
   readRecents,
@@ -146,20 +146,35 @@ export class FolderController {
     return this.runExclusive(() => this.closeInternal());
   }
 
-  /** Trigger an immediate publish on the active session, if any. */
+  /**
+   * Publish the active session now ("Save to folder now"), including writes
+   * made while an earlier publish was still in flight.
+   */
   async publishNow(): Promise<void> {
     if (!this.currentSession) {
       return;
     }
-    await this.currentSession.publishNow();
+    await this.currentSession.publishLatest();
   }
 
-  /** Resolve an active runtime conflict using the chosen version. */
+  /**
+   * Resolve an active runtime conflict using the chosen version. Refusals
+   * raised as `AppError` (e.g. an AI client holds the working copy) are shown
+   * as a translated error instead of rejecting.
+   */
   async resolveConflict(choice: 'useFolder' | 'keepMine'): Promise<void> {
     if (!this.currentSession) {
       return;
     }
-    await this.currentSession.resolveConflict(choice);
+    try {
+      await this.currentSession.resolveConflict(choice);
+    } catch (err) {
+      if (err instanceof AppError) {
+        this.deps.showError(err.key);
+        return;
+      }
+      throw err;
+    }
   }
 
   /**
@@ -215,7 +230,7 @@ export class FolderController {
       return;
     }
 
-    const res = await openFolder(first.path, this.deps, this.deps.ask);
+    const res = await this.tryOpenFolder(first.path);
     if (this.quitting) {
       if (res.kind === 'ok') {
         await this.discardOpenFolder(res.folder);
@@ -223,7 +238,7 @@ export class FolderController {
       return;
     }
     if (res.kind !== 'ok') {
-      if (res.kind !== 'cancelled') {
+      if (res.kind !== 'cancelled' && res.kind !== 'failed') {
         this.deps.showError(`folder.errors.${res.kind}`);
       }
       await this.emitState();
@@ -300,7 +315,7 @@ export class FolderController {
     if (!(await this.closeInternal())) {
       return;
     }
-    const res = await openFolder(path, this.deps, this.deps.ask);
+    const res = await this.tryOpenFolder(path);
     if (this.quitting) {
       if (res.kind === 'ok') {
         await this.discardOpenFolder(res.folder);
@@ -308,12 +323,34 @@ export class FolderController {
       return;
     }
     if (res.kind !== 'ok') {
-      if (res.kind !== 'cancelled') {
+      if (res.kind !== 'cancelled' && res.kind !== 'failed') {
         this.deps.showError(`folder.errors.${res.kind}`);
       }
       return;
     }
     await this.activateFolder(res.folder, res.publishNow);
+  }
+
+  /**
+   * Call `openFolder`, turning a thrown error into `{ kind: 'failed' }` after
+   * showing it: an `AppError` by its i18n key, anything else (EACCES, I/O
+   * errors) as `folder.errors.unavailable`. Keeps a broken recent folder from
+   * crashing startup on every launch.
+   */
+  private async tryOpenFolder(
+    path: string,
+  ): Promise<OpenResult | { kind: 'failed' }> {
+    try {
+      return await openFolder(path, this.deps, this.deps.ask);
+    } catch (err) {
+      if (err instanceof AppError) {
+        this.deps.showError(err.key);
+      } else {
+        console.error(`Failed to open data folder ${path}:`, err);
+        this.deps.showError('folder.errors.unavailable');
+      }
+      return { kind: 'failed' };
+    }
   }
 
   private async discardOpenFolder(folder: OpenFolder): Promise<void> {
