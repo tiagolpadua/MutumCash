@@ -30,6 +30,19 @@ export const transactionCreateSchema = z.object({
   notes: nonEmptyText(1000).optional().describe('free-form notes'),
 });
 
+export const transactionCreateManySchema = z.object({
+  items: z
+    .array(transactionCreateSchema, { error: 'validation.invalidField' })
+    .min(1, 'validation.invalidField')
+    .max(500, 'validation.invalidField')
+    .describe('transactions to create (1 to 500 items)'),
+  dryRun: z
+    .boolean({ error: 'validation.invalidField' })
+    .describe(
+      'when true, validates and checks for duplicates without writing anything; required with no default',
+    ),
+});
+
 export const transactionUpdateSchema = z.object({
   id: idSchema,
   ...transactionCreateSchema.partial().shape,
@@ -135,6 +148,15 @@ export interface Transaction {
   notes: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface CreateManyResult {
+  created: Transaction[];
+  duplicates: Array<{
+    index: number;
+    existingIds: number[];
+    batchIndexes: number[];
+  }>;
 }
 
 export interface TransactionRow extends Transaction {

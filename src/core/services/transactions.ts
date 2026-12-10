@@ -1,5 +1,6 @@
 import {
   and,
+  asc,
   desc,
   eq,
   gte,
@@ -15,6 +16,7 @@ import { AppError } from '@shared/errors';
 import { monthBounds } from '@shared/dates';
 import type { OpParsed } from '@shared/api';
 import type {
+  CreateManyResult,
   Transaction,
   TransactionRow,
   TransactionSearchResult,
@@ -175,15 +177,22 @@ export function searchTransactions(
   return { items, total: totalRow?.total ?? 0 };
 }
 
-export function createTransaction(
-  db: Db,
+function validateTransactionCreate(
+  db: Db | Tx,
   input: OpParsed<'transactions.create'>,
-): Transaction {
+): void {
   const account = getAccountOrThrow(db, input.accountId);
   if (account.archived) {
     throw new AppError('VALIDATION', 'errors.accountArchived');
   }
   assertCategoryMatches(db, input.categoryId ?? null, input.kind);
+}
+
+function insertTransaction(
+  db: Db | Tx,
+  input: OpParsed<'transactions.create'>,
+): Transaction {
+  validateTransactionCreate(db, input);
   return db
     .insert(transactions)
     .values({
@@ -198,6 +207,87 @@ export function createTransaction(
     })
     .returning(txColumns)
     .get();
+}
+
+export function createTransaction(
+  db: Db,
+  input: OpParsed<'transactions.create'>,
+): Transaction {
+  return insertTransaction(db, input);
+}
+
+function duplicateKey(item: OpParsed<'transactions.create'>): string {
+  return `${item.accountId}|${item.kind}|${item.amountMinor}|${item.date}`;
+}
+
+export function createManyTransactions(
+  db: Db,
+  input: OpParsed<'transactions.createMany'>,
+): CreateManyResult {
+  return db.transaction(
+    (tx) => {
+      const batchGroups = new Map<string, number[]>();
+      for (let i = 0; i < input.items.length; i++) {
+        const key = duplicateKey(input.items[i]!);
+        const group = batchGroups.get(key);
+        if (group) {
+          group.push(i);
+        } else {
+          batchGroups.set(key, [i]);
+        }
+      }
+
+      const existingByKey = new Map<string, number[]>();
+      const duplicates: CreateManyResult['duplicates'] = [];
+
+      for (let i = 0; i < input.items.length; i++) {
+        const item = input.items[i]!;
+        const key = duplicateKey(item);
+        let existingIds = existingByKey.get(key);
+        if (!existingIds) {
+          existingIds = tx
+            .select({ id: transactions.id })
+            .from(transactions)
+            .where(
+              and(
+                eq(transactions.accountId, item.accountId),
+                eq(transactions.kind, item.kind),
+                eq(transactions.amountMinor, item.amountMinor),
+                eq(transactions.date, item.date),
+              ),
+            )
+            .orderBy(asc(transactions.id))
+            .all()
+            .map((row) => row.id);
+          existingByKey.set(key, existingIds);
+        }
+        const batchIndexes = (batchGroups.get(key) ?? []).filter(
+          (idx) => idx !== i,
+        );
+        if (existingIds.length > 0 || batchIndexes.length > 0) {
+          duplicates.push({
+            index: i,
+            existingIds: [...existingIds],
+            batchIndexes,
+          });
+        }
+      }
+
+      if (input.dryRun) {
+        for (const item of input.items) {
+          validateTransactionCreate(tx, item);
+        }
+        return { created: [], duplicates };
+      }
+
+      const created: Transaction[] = [];
+      for (const item of input.items) {
+        created.push(insertTransaction(tx, item));
+      }
+      return { created, duplicates };
+    },
+    { behavior: 'immediate' },
+  );
 }
 
 export function updateTransaction(

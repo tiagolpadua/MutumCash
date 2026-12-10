@@ -14,11 +14,13 @@ import {
 } from './schemas/settings';
 import {
   summaryGroupBySchema,
+  transactionCreateManySchema,
   transactionCreateSchema,
   transactionKindSchema,
   transactionSearchSchema,
   transactionUpdateSchema,
   type Category,
+  type CreateManyResult,
   type GroupTotal,
   type MonthSummary,
   type Transaction,
@@ -119,6 +121,13 @@ export const api = {
     description:
       'Creates an income or expense transaction in an account. Amounts in minor units of the configured currency, always positive. Returns the created transaction.',
     input: transactionCreateSchema,
+    readOnly: false,
+    destructive: false,
+  }),
+  'transactions.createMany': defineOp<CreateManyResult>()({
+    description:
+      'Creates up to 500 transactions in a single all-or-nothing batch: if any item fails validation or business rules, nothing is written. Set dryRun to true to validate and inspect potential duplicates without writing anything. The duplicates list is advisory only and does not block creation when dryRun is false. Amounts in minor units of the configured currency.',
+    input: transactionCreateManySchema,
     readOnly: false,
     destructive: false,
   }),

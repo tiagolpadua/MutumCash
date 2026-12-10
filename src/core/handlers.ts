@@ -17,6 +17,7 @@ import {
 } from './services/settings';
 import { groupSummary, monthSummary } from './services/summary';
 import {
+  createManyTransactions,
   createTransaction,
   deleteTransaction,
   listTransactions,
@@ -43,6 +44,7 @@ export const handlers: Handlers = {
   'transactions.list': listTransactions,
   'transactions.search': searchTransactions,
   'transactions.create': createTransaction,
+  'transactions.createMany': createManyTransactions,
   'transactions.update': updateTransaction,
   'transactions.togglePaid': toggleTransactionPaid,
   'transactions.delete': deleteTransaction,
