@@ -13,11 +13,13 @@ import {
   type Settings,
 } from './schemas/settings';
 import {
+  summaryGroupBySchema,
   transactionCreateSchema,
   transactionKindSchema,
   transactionSearchSchema,
   transactionUpdateSchema,
   type Category,
+  type GroupTotal,
   type MonthSummary,
   type Transaction,
   type TransactionRow,
@@ -149,6 +151,13 @@ export const api = {
         .optional()
         .describe('restricts the summary to one account'),
     }),
+    readOnly: true,
+    destructive: false,
+  }),
+  'summary.groupBy': defineOp<GroupTotal[]>()({
+    description:
+      'Totals transactions in a date range grouped by category, month, or account, returning income, expenses, result (income - expenses), and count per group. Groups by month are ordered ascending; groups by category or account are ordered by expenses descending. Empty groups are omitted. Amounts in minor units of the configured currency.',
+    input: summaryGroupBySchema,
     readOnly: true,
     destructive: false,
   }),

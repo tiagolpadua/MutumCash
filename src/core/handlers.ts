@@ -15,7 +15,7 @@ import {
   initializeSettings,
   updateSettings,
 } from './services/settings';
-import { monthSummary } from './services/summary';
+import { groupSummary, monthSummary } from './services/summary';
 import {
   createTransaction,
   deleteTransaction,
@@ -47,6 +47,7 @@ export const handlers: Handlers = {
   'transactions.togglePaid': toggleTransactionPaid,
   'transactions.delete': deleteTransaction,
   'summary.month': monthSummary,
+  'summary.groupBy': groupSummary,
   'settings.get': getSettings,
   'settings.initialize': initializeSettings,
   'settings.update': updateSettings,

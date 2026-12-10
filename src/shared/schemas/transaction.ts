@@ -99,6 +99,29 @@ export const transactionSearchSchema = z
     path: ['to'],
   });
 
+export const summaryGroupBySchema = z
+  .object({
+    from: isoDateSchema.describe('start date inclusive, format YYYY-MM-DD'),
+    to: isoDateSchema.describe('end date inclusive, format YYYY-MM-DD'),
+    by: z
+      .enum(['category', 'month', 'account'], {
+        error: 'validation.invalidField',
+      })
+      .describe('grouping dimension: category, month, or account'),
+    kind: transactionKindSchema
+      .optional()
+      .describe('filters by income or expense'),
+    accountId: idSchema.optional().describe('filters by one account'),
+    paid: z
+      .boolean({ error: 'validation.invalidField' })
+      .optional()
+      .describe('filters by paid (true) or pending (false)'),
+  })
+  .refine((v) => v.from <= v.to, {
+    message: 'validation.rangeInverted',
+    path: ['to'],
+  });
+
 export interface Transaction {
   id: number;
   kind: TransactionKind;
@@ -140,4 +163,13 @@ export interface MonthSummary {
   resultMinor: number;
   totalBalanceMinor: number;
   projectedBalanceMinor: number;
+}
+
+export interface GroupTotal {
+  key: number | string | null;
+  label: string | null;
+  incomeMinor: number;
+  expenseMinor: number;
+  resultMinor: number;
+  count: number;
 }
